@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# @file lang/git_manage.sh
-# @brief Live fzf hub for Git: pick an area, run an action, come back to the list.
+# @file lang/git/manage/fzf.sh
+# @brief shell::git::manage::fzf
 
 # @description Live hub for Git: pick an area, run an action, come back to the list (loop).
 #

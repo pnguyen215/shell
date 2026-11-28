@@ -192,7 +192,7 @@ What is verified: the escaping and syntax are covered by `test/test_markdown.sh`
 
 ## Used by the git module
 
-`_shell::git::telegram::notify <title> [<label> <value>]...` (`src/lang/git.sh`) builds every git notification in one layout and sends it with `parse_mode=MarkdownV2`:
+`_shell::git::telegram::notify <title> [<label> <value>]...` (`src/lang/git/notify/_telegram.sh`) builds every git notification in one layout and sends it with `parse_mode=MarkdownV2`:
 
 ```text
 *Branch renamed*

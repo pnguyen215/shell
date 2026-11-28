@@ -5,44 +5,82 @@
 t_setup
 
 TK="$SHELL_TEST_ROOT/src/lang/git"
-# Groups whose action files are not written yet: shrink this list as each group lands (empty at the end).
-PENDING=""
-
-manifest="$(grep -oE '^shell::git::[a-z]+::[a-z_]+\(\)' "$TK/index.sh" | sed 's/()$//' | sort)"
-t_eq "manifest: 33 public functions" "33" "$(printf '%s\n' "$manifest" | wc -l | tr -d ' ')"
-t_eq "manifest: no duplicate" "" "$(printf '%s\n' "$manifest" | uniq -d)"
-
 # words <string>: one word per line (zsh does not word-split unquoted variables, so loops read lines instead)
 words() { printf '%s\n' "$1" | tr ' ' '\n' | sed '/^$/d'; }
 
-# every manifest entry has its file (unless its group is still pending)
-missing=""
-while IFS= read -r fn; do
-	rest="${fn#shell::git::}"
-	group="${rest%%::*}"
-	action="${rest#*::}"
-	case " $PENDING " in *" $group "*) continue ;; esac
-	[ -f "$TK/$group/$action.sh" ] || missing="$missing $group/$action.sh"
-done <<EOF
-$manifest
-EOF
-t_eq "manifest: every entry has its file" "" "$missing"
+# Manifest: every line `[_]shell::git::<name>() { _shell::git::core::lazy <dir/file> <name> "$@"; }` of index.sh
+# (public stubs by group, then the private helpers that another file or a test calls, in the `internal` section).
+stubs="$(grep -E '^_?shell::git::[A-Za-z0-9_:]+\(\) \{ _shell::git::core::lazy ' "$TK/index.sh")"
+stub_names="$(printf '%s\n' "$stubs" | sed 's/() .*//' | sort)"
+public_stubs="$(printf '%s\n' "$stub_names" | grep -v '^_')"
+t_eq "manifest: no duplicate" "" "$(printf '%s\n' "$stub_names" | uniq -d)"
 
-# every file on disk is in the manifest (a stray file is never executed, and it is reported here)
+# defs: every function defined in a file outside _core, as `<file without .sh><TAB><function>`
+defs="$(for f in "$TK"/*/*.sh; do
+	rel="${f#"$TK"/}"
+	case "$rel" in _core/*) continue ;; esac
+	awk -v rel="${rel%.sh}" '/^_?shell::[A-Za-z0-9_:]+\(\) *\{/ { n = $1; sub(/\(\).*/, "", n); print rel "\t" n }' "$f"
+done)"
+public_defs="$(printf '%s\n' "$defs" | cut -f2 | grep -v '^_' | sort)"
+t_eq "manifest: the public functions are exactly the public stubs" "$public_defs" "$public_stubs"
+t_eq "manifest: a public function is defined once" "" "$(printf '%s\n' "$public_defs" | uniq -d)"
+
+# every stub names its own function and the file that defines it (and that file exists)
+wrong=""
+while IFS= read -r line; do
+	[ -n "$line" ] || continue
+	name="$(printf '%s\n' "$line" | sed 's/().*//')"
+	rel="$(printf '%s\n' "$line" | awk '{ print $4 }')"
+	called="$(printf '%s\n' "$line" | awk '{ print $5 }')"
+	[ "$called" = "$name" ] || wrong="$wrong
+$name: the stub calls $called"
+	[ -f "$TK/$rel.sh" ] || {
+		wrong="$wrong
+$name: no file $rel.sh"
+		continue
+	}
+	printf '%s\n' "$defs" | grep -qxF "$rel	$name" || wrong="$wrong
+$name: not defined by $rel.sh"
+done <<EOF
+$stubs
+EOF
+t_eq "manifest: each stub loads the file that defines its function" "" "$wrong"
+
+# every file on disk (outside _core) is in the manifest: a stray file is never executed, and it is reported here
 stray=""
+used="$(printf '%s\n' "$stubs" | awk '{ print $4 }' | sort -u)"
 for f in "$TK"/*/*.sh; do
 	rel="${f#"$TK"/}"
-	group="${rel%%/*}"
-	[ "$group" = "_core" ] && continue
-	action="${rel#*/}"
-	action="${action%.sh}"
-	case "$manifest" in *"shell::git::$group::$action"*) ;; *) stray="$stray $rel" ;; esac
+	case "$rel" in _core/*) continue ;; esac
+	printf '%s\n' "$used" | grep -qxF "${rel%.sh}" || stray="$stray $rel"
 done
 t_eq "manifest: no file on disk is missing from it" "" "$stray"
 
-# every stub loads the file its name says
-wrong="$(grep -E '^shell::git::[a-z]+::[a-z_]+\(\)' "$TK/index.sh" | awk '{ split($1, a, "::"); g = a[3]; sub(/\(\)$/, "", a[4]); want = g "/" a[4]; if ($4 != want || $5 != "shell::git::" g "::" a[4]) print $1 }')"
-t_eq "manifest: each stub loads <group>/<action> and calls <its own name>" "" "$wrong"
+# naming: <dir>/<stem>.sh holds one public function. In the group of its own name the stem is the rest of the name
+# (`branch::pick` -> branch/pick); a function filed in another group keeps its whole name (`repos::stats` ->
+# repo/repos_stats). `::` is written `_`. A `_*.sh` file holds private helpers only.
+named=""
+while IFS= read -r line; do
+	[ -n "$line" ] || continue
+	rel="${line%%	*}"
+	fn="${line#*	}"
+	case "$fn" in _*) continue ;; esac
+	dir="${rel%%/*}"
+	stem="${rel#*/}"
+	rest="${fn#shell::git::}"
+	first="${rest%%::*}"
+	want="$rest"
+	if [ "$first" = "$dir" ]; then
+		case "$rest" in *::*) want="${rest#*::}" ;; esac
+	fi
+	want="$(printf '%s' "$want" | sed 's/::/_/g')"
+	[ "$stem" = "$want" ] || named="$named $rel(want $dir/$want)"
+done <<EOF
+$defs
+EOF
+t_eq "files: a public function sits in the file named after it" "" "$named"
+t_eq "files: one public function per file" "" "$(printf '%s\n' "$defs" | awk -F'\t' '$2 !~ /^_/ { n[$1]++ } END { for (k in n) if (n[k] > 1) print k }' | sort)"
+t_eq "files: a _*.sh file holds no public function" "" "$(printf '%s\n' "$defs" | awk -F'\t' '$1 ~ /\/_[^\/]*$/ && $2 !~ /^_/ { print $1 }' | sort -u)"
 
 # _core: the files the loader sources exist, and nothing else is in _core
 core_listed="$(sed -n 's/^	for name in \(.*\); do$/\1/p' "$TK/index.sh")"
@@ -59,33 +97,23 @@ for f in "$TK"/_core/*.sh; do
 done
 t_eq "_core: no helper file the loader does not source" "" "$core_extra"
 
-# action files: top level holds comments and exactly one function, named after the file; no side effects
-check_file() { # <file> <expected function name or empty for _core>
-	awk -v want="$2" '
+# every file: top level holds comments and function definitions only; no side effects
+check_file() { # <file>
+	awk '
 		/^[ \t]*$/ || /^[ \t]*#/ { next }
 		infn { if ($0 ~ /^}[ \t]*$/) infn = 0; next }
-		/^_?shell::[A-Za-z0-9_:]+\(\) \{ .*; \}$/ { name = $1; sub(/\(\)$/, "", name); n++; names = names " " name; next }
-		/^(function[ \t]+)?_?shell::[A-Za-z0-9_:]+[ \t]*\(\)[ \t]*\{[ \t]*$/ { name = $1; sub(/\(\)$/, "", name); n++; names = names " " name; infn = 1; next }
-		{ print "top-level statement: " $0 }
-		END { if (want != "" && (n != 1 || names != " " want)) print "expected exactly " want ", found:" names }' "$1"
+		/^_?shell::[A-Za-z0-9_:]+\(\) \{ .*; \}$/ { next }
+		/^(function[ \t]+)?_?shell::[A-Za-z0-9_:]+[ \t]*\(\)[ \t]*\{[ \t]*$/ { infn = 1; next }
+		{ print "top-level statement: " $0 }' "$1"
 }
 bad=""
 for f in "$TK"/*/*.sh "$TK/index.sh"; do
 	rel="${f#"$TK"/}"
-	group="${rel%%/*}"
-	case "$rel" in
-	index.sh) out="$(check_file "$f" "")" ;;
-	_core/*) out="$(check_file "$f" "")" ;;
-	*)
-		action="${rel#*/}"
-		action="${action%.sh}"
-		out="$(check_file "$f" "shell::git::$group::$action")"
-		;;
-	esac
+	out="$(check_file "$f")"
 	[ -z "$out" ] || bad="$bad
 $rel: $out"
 done
-t_eq "files: top level is comments and function definitions only; one public function per action file" "" "$bad"
+t_eq "files: top level is comments and function definitions only" "" "$bad"
 # the contributor rule, stated where people look
 t_has "index.sh states the contributor rule" "No command substitutions, external commands, file reads or network at the top level" "$(tr '\n' ' ' <"$TK/index.sh" | sed 's/# *//g; s/  */ /g' | sed 's/Contributor rule: no/Contributor rule: No/')"
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# @file lang/git_isolate_fzf.sh
+# @file lang/git/isolate/_fzf.sh
 # @brief fzf pickers and menus of the persistent shell::git::isolate session.
 # @description
 #   Every picker returns one of three codes, so a caller can tell the outcomes apart:
@@ -200,18 +200,4 @@ _shell::git::isolate::fzf::lines() {
 			else { if (n > 0) out = out (out == "" ? "" : ",") s "-" e; s = $1; e = $1; n++ }
 		}
 		END { if (n > 0) out = out (out == "" ? "" : ",") s "-" e; print out }'
-}
-
-# @description Alias of shell::git::isolate, kept for compatibility: the persistent interactive session.
-# @option -n | --dry-run Optional. Choose source and strategy, print the worktree command, create nothing.
-# @option -h | --help Show this help message.
-# @exitcode 0 The session ended.
-# @exitcode 1 Not a repository, or the session stopped for safety.
-# @exitcode 11 The user went Back.
-# @see shell::git::isolate
-# @example
-#   shell::git::isolate::fzf
-#
-shell::git::isolate::fzf() {
-	shell::git::isolate "$@"
 }

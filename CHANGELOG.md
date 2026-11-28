@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Git sources reorganized** into the toolkit layout: `src/lang/git.sh`, `git_manage.sh`, `git_isolate.sh`,
+  `git_isolate_fzf.sh`, `git_history.sh` and `git_branch_review.sh` are now `src/lang/git/<group>/<action>.sh`
+  (new groups `tag config diff patch isolate open notify manage`), listed in `git/index.sh`. Function names,
+  options and behavior are unchanged; only the file that defines them moved.
 - **Start-up is about 60 ms faster** (bash +69 ms to about +11 ms over an empty shell, zsh +79 ms to about +10 ms,
   zero external processes at load): modules that only define functions are loaded lazily through a cache in
   `<install dir>/.cache/lazy.sh`; user overrides of library functions keep working. `SHELL_LAZY=0` restores eager
