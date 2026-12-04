@@ -27,7 +27,7 @@ t_eq "no category has fewer than 5 messages" "" "$(printf '%s\n' "$catalog" | cu
 t_eq "breaking changes exist (edge case covered)" "1" "$([ "$(check '$3 ~ /!$/ { print }' | wc -l)" -ge 5 ] && echo 1 || echo 0)"
 t_eq "revert type exists" "1" "$([ "$(check '$3 ~ /^revert/ { print }' | wc -l)" -ge 5 ] && echo 1 || echo 0)"
 t_eq "all standard types are used" "11" "$(printf '%s\n' "$catalog" | cut -d'|' -f3 | sed 's/[(!].*//' | sort -u | wc -l | tr -d ' ')"
-t_eq "the data lives in the data file, not in the code" "0" "$(grep -c '|ci(deploy)|' "$SHELL_TEST_ROOT/src/lang/git.sh")"
+t_eq "the data lives in the data file, not in the code" "0" "$(grep -r '|ci(deploy)|' "$SHELL_TEST_ROOT/src/lang/git" | wc -l | tr -d ' ')"
 t_rc "the data file is there (in the repository)" 0 test -s "$SHELL_GIT_COMMIT_MESSAGES_SOURCE"
 
 # --- the menu (fake fzf plays back picks, then ESC) ----------------------------------------

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# shell::git::isolate (src/lang/git_isolate.sh + git_isolate_fzf.sh): the persistent session.
+# shell::git::isolate (src/lang/git/isolate/): the persistent session.
 # source branch -> target strategy -> ONE branch + ONE worktree -> action menu that keeps looping
 # (Pick Files / Pick Commit / Pick Lines / Switch Source Branch / Back), and the original checkout never changes.
 # fzf is a fake: the Nth call picks, for each text of the Nth line of $FAKE_FZF_PICKS (texts separated by
