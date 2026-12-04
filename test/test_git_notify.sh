@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # _shell::git::telegram::notify and the git notifications built on shell::markdown::*
-# (src/lang/git.sh), plus shell::telegram::send --parse-mode (src/bot/telegram.sh).
+# (src/lang/git/notify/), plus shell::telegram::send --parse-mode (src/bot/telegram.sh).
 # curl is a fake that records its arguments; nothing is sent anywhere.
 . "${SHELL_TEST_ROOT:?run tests through test/run_tests.sh (make test), never directly: they would write to your real HOME and ~/.gitconfig}/test/lib.sh"
 t_setup
@@ -104,6 +104,6 @@ _shell::git::telegram::notify "" >/dev/null 2>&1
 t_rc "notify: nothing is sent on invalid input" 1 test -e "$FAKE_CURL_LOG"
 
 # the old pipe-separated sentences are gone from the sources
-t_eq "git.sh no longer builds telegram_message strings" "0" "$(grep -c 'local telegram_message=' "$SHELL_TEST_ROOT/src/lang/git.sh")"
+t_eq "the Git sources no longer build telegram_message strings" "0" "$(grep -r 'local telegram_message=' "$SHELL_TEST_ROOT/src/lang/git" | wc -l | tr -d ' ')"
 
 t_done
