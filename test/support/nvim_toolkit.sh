@@ -106,10 +106,11 @@ nv_fake_nvim() {
 	: >"$FAKE_NVIM_LOG"
 	cat >"$HOME/fakebin/$name" <<'NVIM'
 #!/bin/sh
-printf 'APP=%s ARGS=%s\n' "${NVIM_APPNAME-}" "$*" >>"${FAKE_NVIM_LOG:?}"
+printf 'APP=%s PKGS=%s ARGS=%s\n' "${NVIM_APPNAME-}" "${SHELL_NVIM_MASON_PACKAGES-}" "$*" >>"${FAKE_NVIM_LOG:?}"
 case "$*" in
 *--version*) echo "NVIM ${FAKE_NVIM_VERSION:-v0.11.4}"; exit 0 ;;
 esac
+[ -n "${FAKE_NVIM_OUT-}" ] && printf '%s\n' "$FAKE_NVIM_OUT"
 [ -n "${FAKE_NVIM_HOOK-}" ] && . "$FAKE_NVIM_HOOK"
 exit "${FAKE_NVIM_RC:-0}"
 NVIM
