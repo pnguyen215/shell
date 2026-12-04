@@ -38,6 +38,9 @@
 
 SHELL_SRC_DIR="$SHELL_DIR/src"
 
+# Installed version, recorded by install.sh / upgrade.sh: a tag (v2.0.10) or master@<short-sha>.
+SHELL_VERSION_FILE="$SHELL_DIR/.version"
+
 # --- Module load order -------------------------------------------------------
 
 # Groups (sub-directories of src/) in the order the loader sources them.

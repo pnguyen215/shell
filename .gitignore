@@ -107,3 +107,5 @@ _build
 Pods
 DerivedData
 .pi-plugins-test*
+# Installed-version record written by install.sh into an installation
+.version
