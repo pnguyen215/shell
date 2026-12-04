@@ -785,13 +785,16 @@ shell::nvim::versions() {
 	cur="$(_shell::nvim::current_tag "$nv_home")"
 	[ -r "$nv_home/previous" ] && IFS= read -r prev <"$nv_home/previous"
 	[ -d "$nv_home/versions" ] || return "$RETURN_SUCCESS"
-	for d in "$nv_home/versions"/*; do
-		[ -d "$d" ] || continue
+	# find, not a glob (an unmatched glob is an error in zsh); read line by line so paths may hold spaces.
+	while IFS= read -r d; do
+		[ -n "$d" ] && [ -d "$d" ] || continue
 		name="${d##*/}"
 		mark="  $name"
 		[ "$name" = "$cur" ] && mark="* $name"
 		[ "$name" = "$prev" ] && [ "$name" != "$cur" ] && mark="- $name (previous)"
 		printf '%s\n' "$mark"
-	done
+	done <<EOF
+$(find "$nv_home/versions" -mindepth 1 -maxdepth 1 -not -name '.*' 2>/dev/null | sort)
+EOF
 	return "$RETURN_SUCCESS"
 }
