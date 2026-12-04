@@ -143,40 +143,70 @@ SHELL_LOADED=1
 
 # --- 4. Lifecycle commands
 
-# @description Print the latest released version of the library.
-# @noargs
-# @stdout Release information from the GitHub API.
+# @description Print the latest released version of the library, or the installed one.
+#   The installed version is the one recorded by install.sh / upgrade.sh in `<install dir>/.version`:
+#   the tag (`v2.0.10`) or `master@<short-sha>`.
+# @option -c | --current Print the installed version instead of the latest release.
+# @option -h | --help Show help and return.
+# @stdout Release information from the GitHub API, or the installed version.
 # @exitcode 0 Success.
 # @exitcode 1 The release lookup failed.
+# @exitcode 2 Unknown option.
+# @exitcode 3 --current: no version is recorded (not installed by install.sh, e.g. a git checkout).
 # @example
 #   shell::version
+#   shell::version --current
 #
 shell::version() {
-	shell::git::repos::version::latest "$SHELL_REPO_SLUG"
+	case "${1-}" in
+	"") shell::git::repos::version::latest "$SHELL_REPO_SLUG" ;;
+	-c | --current)
+		if [ ! -r "$SHELL_VERSION_FILE" ]; then
+			shell::logger::error "No installed version is recorded at $SHELL_VERSION_FILE (install or upgrade with install.sh to record it)."
+			return "$RETURN_NOT_FOUND"
+		fi
+		head -n 1 "$SHELL_VERSION_FILE"
+		;;
+	-h | --help)
+		shell::logger::reset_options
+		shell::logger::info "Print the latest released version of the library, or the installed one"
+		shell::logger::usage "shell::version [-c|--current]"
+		shell::logger::option "-c, --current" "Print the installed version (a tag, or master@<short-sha>)"
+		shell::logger::option "-h, --help" "Display this help message"
+		;;
+	*)
+		shell::logger::error "Unknown option: $1"
+		return "$RETURN_INVALID"
+		;;
+	esac
 }
 
-# @description Upgrade the library to the latest version.
-#   Runs the installer, which stages the new version, verifies it and only then
-#   swaps it into place, keeping the previous one as `<dir>.bak`. The old
-#   implementation deleted the installation first and downloaded afterwards, so
-#   a network failure left the user with nothing.
+# @description Upgrade the library to the latest master, or to a specific tag.
+#   Runs the installer, which validates the version, checks the tag exists on the remote, stages the
+#   new version, verifies it and only then swaps it into place, keeping the previous one as `<dir>.bak`
+#   (restored if anything fails). An older tag downgrades; the installed version already being the
+#   target is reported ("already up to date") and is not an error.
 # @option -h | --help Show help and return.
-# @exitcode 0 Upgraded and reloaded.
-# @exitcode 1 The installer failed (the old version is kept).
+# @arg $1 string Optional version: a git tag, semver with or without the leading `v`. Default: latest master.
+# @exitcode 0 Upgraded and reloaded, or already up to date.
+# @exitcode 1 The installer failed, or the tag does not exist (the old version is kept).
 # @example
 #   shell::upgrade
+#   shell::upgrade v2.0.10
+#   shell::upgrade 2.0.8
 #
 shell::upgrade() {
 	if [ "${1-}" = "-h" ] || [ "${1-}" = "--help" ]; then
 		shell::logger::reset_options
 		shell::logger::info "Upgrade the shell library to the latest version"
-		shell::logger::usage "shell::upgrade"
+		shell::logger::usage "shell::upgrade [version]"
+		shell::logger::option "version" "Tag to upgrade or downgrade to, e.g. v2.0.10 (default: latest master)"
 		shell::logger::option "-h, --help" "Display this help message"
 		return "$RETURN_SUCCESS"
 	fi
 
 	shell::logger::info "Upgrading shell..."
-	shell::net::run_remote_script "$SHELL_URL_INSTALL" bash || {
+	SHELL_ACTION=upgrade shell::net::run_remote_script "$SHELL_URL_INSTALL" bash "$@" || {
 		shell::logger::error "Upgrade failed; the current installation was left untouched."
 		return "$RETURN_FAILURE"
 	}

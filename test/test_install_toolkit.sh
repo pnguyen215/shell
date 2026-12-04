@@ -9,6 +9,7 @@ T_HOME="$(cd "$T_HOME" && pwd -P)"
 export HOME="$T_HOME" NO_COLOR=1 SHELL_AUTO_INSTALL_DEPS=0
 if [ "$(uname -s)" = "Darwin" ]; then PROFILE="$HOME/.bash_profile"; else PROFILE="$HOME/.bashrc"; fi
 export SHELL="/bin/bash" SHELL_INSTALL_DIR="$T_HOME/my shell" SHELL_NO_PROFILE=""
+export SHELL_REPO_URL="file://$T_HOME/no-remote.git" # no network: master is then recorded as master@unknown
 : >"$PROFILE"
 
 # archive <name> <source dir with src/ install.sh ...>: a GitHub-style tarball under shell-master/
