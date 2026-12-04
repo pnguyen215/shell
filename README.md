@@ -83,13 +83,13 @@ Already installed and want it in zsh too? `shell::zsh::install` (from bash or zs
 <details>
 <summary>Customization</summary>
 
-| Environment Variable | Default            | Description                       |
-| -------------------- | ------------------ | --------------------------------- |
-| `SHELL_INSTALL_DIR`  | `~/shell`          | Override the install directory    |
-| `SHELL_REPO_SLUG`    | `pnguyen215/shell` | Override the GitHub repository    |
-| `SHELL_REPO_BRANCH`  | `master`           | Branch installed when no version is given |
-| `SHELL_REPO_URL`     | `https://github.com/<slug>.git` | Git remote used to verify tags |
-| `SHELL_NO_PROFILE=1` | `0`                | Skip modifying your shell profile |
+| Environment Variable | Default                         | Description                               |
+| -------------------- | ------------------------------- | ----------------------------------------- |
+| `SHELL_INSTALL_DIR`  | `~/shell`                       | Override the install directory            |
+| `SHELL_REPO_SLUG`    | `pnguyen215/shell`              | Override the GitHub repository            |
+| `SHELL_REPO_BRANCH`  | `master`                        | Branch installed when no version is given |
+| `SHELL_REPO_URL`     | `https://github.com/<slug>.git` | Git remote used to verify tags            |
+| `SHELL_NO_PROFILE=1` | `0`                             | Skip modifying your shell profile         |
 
 </details>
 
