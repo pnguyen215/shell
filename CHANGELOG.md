@@ -9,13 +9,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Version-aware install and upgrade**: `install.sh [version]`, `upgrade.sh [version]` and `shell::upgrade [version]`
-  take a git tag (semver, with or without `v`; normalized to `vX.Y.Z`). The tag is verified with
-  `git ls-remote --tags` before anything is changed (malformed: exit 2, unknown or unreachable: exit 1);
-  without a version the latest `master` is installed. Upgrades are idempotent ("already up to date", exit 0),
-  can downgrade, and restore the previous installation on any failure after the swap. The installed version
-  (a tag, or `master@<short-sha>`) is recorded in `<install dir>/.version` and printed by `shell::version --current`.
-  New: `SHELL_REPO_URL`, `SHELL_INSTALLER_URL`.
 - **Git toolkit** (`src/lang/git/`, one public function per file): `branch::{pick,recent,cleanup,compare}`,
   `commit::{pick,fixup,squash,revert}`, `stage::{pick,patch,unstage,discard}`,
   `log::{pick,search,file,graph,blame}`, `remote::{sync,compare,fetch,prune}`,
@@ -36,6 +29,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `<install dir>/.cache/lazy.sh`; user overrides of library functions keep working. `SHELL_LAZY=0` restores eager
   loading. `SHELL_DIR`, the OS and the logger style are resolved without forks at load; the logger style is read
   on the first message.
+
+## [2.0.12] - 2026-12-04
+
+### Added
+
+- **Version-aware install and upgrade**: `install.sh [version]`, `upgrade.sh [version]` and `shell::upgrade [version]`
+  take a git tag (semver, with or without `v`; normalized to `vX.Y.Z`). The tag is verified with
+  `git ls-remote --tags` before anything is changed (malformed: exit 2, unknown or unreachable: exit 1);
+  without a version the latest `master` is installed. Nothing in the existing installation is touched until
+  the new archive is downloaded and verified. Upgrades are idempotent ("already up to date", exit 0),
+  can downgrade, and restore the previous installation on any failure after the swap. The installed version
+  (a tag, or `master@<short-sha>`) is recorded in `<install dir>/.version` and printed by `shell::version --current`.
+  New: `SHELL_REPO_URL`, `SHELL_INSTALLER_URL`.
+- **Merged and stale branch reports**: `shell::git::branch::merged` lists local branches already merged into
+  the detected base branch, excluding the base, the current branch, `SHELL_GIT_PROTECTED_BRANCHES` (default
+  `main master develop`) and branches checked out in a worktree; squash-merged branches are not detected.
+  `shell::git::branch::stale` lists local branches whose last commit is older than `SHELL_GIT_STALE_DAYS`
+  (default 90 days), excluding the current branch and oldest first. Both are report-only and never delete
+  anything. `merged` accepts `-b|--base`; `stale` accepts `-d|--days` and `-q|--plain`. The base defaults
+  to `SHELL_GIT_BASE_BRANCH`, then `origin/HEAD`, then the first of `main`, `master`, `develop` that exists.
+  Each report is built from a single `git for-each-ref` call; `merged` also reads `git worktree list` once.
 
 ## [2.0.11] - 2026-11-26
 
@@ -68,4 +82,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 from` when no branch was given. File, search and regex scopes still walk every
   branch.
 
+[2.0.12]: https://github.com/pnguyen215/shell/compare/v2.0.11...v2.0.12
 [2.0.11]: https://github.com/pnguyen215/shell/compare/v2.0.10...v2.0.11
