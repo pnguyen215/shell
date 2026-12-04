@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.0.13] - 2026-12-04
 
 ### Added
 
@@ -13,22 +13,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `commit::{pick,fixup,squash,revert}`, `stage::{pick,patch,unstage,discard}`,
   `log::{pick,search,file,graph,blame}`, `remote::{sync,compare,fetch,prune}`,
   `stash::{pick,save,apply,drop}`, `repo::{health,stats,size,summary}` and
-  `flow::{feature,release,hotfix,sync}`. Interactive with fzf (numbered fallback), `-n` dry-run, explicit
-  confirmations, `refs/shell-backup/*` recovery refs for rewrites and discards, exit codes 0-7. See
-  `docs/features/git-toolkit.md`. `branch::sync` and `commit::amend` already existed and are unchanged.
-- `test/test_startup.sh`, `test_git_*.sh` and `test_install_toolkit.sh`.
+  `flow::{feature,release,hotfix,sync}`. Pickers use fzf with a numbered fallback; mutating functions
+  support `-n` dry-run and explicit confirmation; history rewrites and discards record `refs/shell-backup/*`
+  recovery refs; documented exit codes are 0-7 (plus 130 on interrupt). See `docs/features/git-toolkit.md`.
+  `branch::sync` and `commit::amend` already existed and are unchanged.
+- New test coverage: `test/test_startup.sh`, `test/test_git_*.sh` and `test/test_install_toolkit.sh`.
 
 ### Changed
 
 - **Git sources reorganized** into the toolkit layout: `src/lang/git.sh`, `git_manage.sh`, `git_isolate.sh`,
-  `git_isolate_fzf.sh`, `git_history.sh` and `git_branch_review.sh` are now `src/lang/git/<group>/<action>.sh`
-  (new groups `tag config diff patch isolate open notify manage`), listed in `git/index.sh`. Function names,
-  options and behavior are unchanged; only the file that defines them moved.
+  `git_isolate_fzf.sh`, `git_history.sh` and `git_branch_review.sh` are now `src/lang/git/<group>/<action>.sh`,
+  listed in `src/lang/git/index.sh`; the `tag config diff patch isolate open notify manage` groups hold the
+  functions that existed before. Function names, options and behavior are unchanged; only the file that
+  defines them moved.
 - **Start-up is about 60 ms faster** (bash +69 ms to about +11 ms over an empty shell, zsh +79 ms to about +10 ms,
-  zero external processes at load): modules that only define functions are loaded lazily through a cache in
-  `<install dir>/.cache/lazy.sh`; user overrides of library functions keep working. `SHELL_LAZY=0` restores eager
-  loading. `SHELL_DIR`, the OS and the logger style are resolved without forks at load; the logger style is read
-  on the first message.
+  zero external processes on a cache hit): modules that only define functions are loaded lazily through a cache
+  in `<install dir>/.cache/lazy.sh`; user overrides of library functions keep working. `SHELL_LAZY=0` restores
+  eager loading. `SHELL_DIR`, the OS and the logger style are resolved without forks at load; the logger style
+  is read on the first message.
 
 ## [2.0.12] - 2026-12-04
 
@@ -82,5 +84,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 from` when no branch was given. File, search and regex scopes still walk every
   branch.
 
+[2.0.13]: https://github.com/pnguyen215/shell/compare/v2.0.12...v2.0.13
 [2.0.12]: https://github.com/pnguyen215/shell/compare/v2.0.11...v2.0.12
 [2.0.11]: https://github.com/pnguyen215/shell/compare/v2.0.10...v2.0.11
