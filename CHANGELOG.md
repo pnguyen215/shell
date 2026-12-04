@@ -5,6 +5,18 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Version-aware install and upgrade**: `install.sh [version]`, `upgrade.sh [version]` and `shell::upgrade [version]`
+  take a git tag (semver, with or without `v`; normalized to `vX.Y.Z`). The tag is verified with
+  `git ls-remote --tags` before anything is changed (malformed: exit 2, unknown or unreachable: exit 1);
+  without a version the latest `master` is installed. Upgrades are idempotent ("already up to date", exit 0),
+  can downgrade, and restore the previous installation on any failure after the swap. The installed version
+  (a tag, or `master@<short-sha>`) is recorded in `<install dir>/.version` and printed by `shell::version --current`.
+  New: `SHELL_REPO_URL`, `SHELL_INSTALLER_URL`.
+
 ## [2.0.11] - 2026-11-26
 
 ### Added

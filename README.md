@@ -57,6 +57,12 @@ Download and run the installer. This installs to `~/shell` by default and source
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/pnguyen215/shell/master/install.sh)"
 ```
 
+To install a specific release instead of the latest `master`, pass a git tag (semver, with or without the leading `v`) as the first argument. The tag is checked on the remote first; an unknown or malformed version exits non-zero and changes nothing:
+
+```bash
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/pnguyen215/shell/master/install.sh)" bash v2.0.10
+```
+
 After installation, restart your terminal or source your profile:
 
 ```bash
@@ -77,12 +83,13 @@ Already installed and want it in zsh too? `shell::zsh::install` (from bash or zs
 <details>
 <summary>Customization</summary>
 
-| Environment Variable | Default            | Description                       |
-| -------------------- | ------------------ | --------------------------------- |
-| `SHELL_INSTALL_DIR`  | `~/shell`          | Override the install directory    |
-| `SHELL_REPO_SLUG`    | `pnguyen215/shell` | Override the GitHub repository    |
-| `SHELL_REPO_BRANCH`  | `master`           | Install from a specific branch    |
-| `SHELL_NO_PROFILE=1` | `0`                | Skip modifying your shell profile |
+| Environment Variable | Default                         | Description                               |
+| -------------------- | ------------------------------- | ----------------------------------------- |
+| `SHELL_INSTALL_DIR`  | `~/shell`                       | Override the install directory            |
+| `SHELL_REPO_SLUG`    | `pnguyen215/shell`              | Override the GitHub repository            |
+| `SHELL_REPO_BRANCH`  | `master`                        | Branch installed when no version is given |
+| `SHELL_REPO_URL`     | `https://github.com/<slug>.git` | Git remote used to verify tags            |
+| `SHELL_NO_PROFILE=1` | `0`                             | Skip modifying your shell profile         |
 
 </details>
 
@@ -98,10 +105,14 @@ Already installed and want it in zsh too? `shell::zsh::install` (from bash or zs
 **From a sourced shell**
 
 ```bash
-shell::upgrade
+shell::upgrade            # latest master
+shell::upgrade v2.0.10    # a specific tag (an older one downgrades)
+shell::version --current  # what is installed: a tag, or master@<short-sha>
 ```
 
-The upgrader stages the new version, verifies it, and only then swaps it in (keeping the previous version as `~/shell.bak`).
+**To a specific version via curl:** `... upgrade.sh)" bash v2.0.10`
+
+The upgrader checks the tag exists on the remote, stages the new version, verifies it, and only then swaps it in (keeping the previous version as `~/shell.bak`, and restoring it if anything fails). If the installed version already is the target it reports "already up to date" and exits 0. The installed version is recorded in `~/shell/.version`.
 
 </details>
 
