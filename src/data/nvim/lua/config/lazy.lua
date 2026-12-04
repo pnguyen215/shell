@@ -18,6 +18,7 @@ require("lazy").setup({
   lockfile = vim.fn.stdpath("config") .. "/lazy-lock.json",
   install = { colorscheme = { "tokyonight", "habamax" } },
   checker = { enabled = false }, -- updates are explicit: shell::nvim::plugin::update
+  rocks = { enabled = false }, -- no luarocks/hererocks needed (keeps :checkhealth lazy free of errors)
   change_detection = { notify = false },
   performance = {
     rtp = { disabled_plugins = { "gzip", "tarPlugin", "tohtml", "tutor", "zipPlugin" } },

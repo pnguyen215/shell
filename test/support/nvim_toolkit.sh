@@ -118,3 +118,27 @@ NVIM
 	case ":$PATH:" in *":$HOME/fakebin:"*) ;; *) PATH="$HOME/fakebin:$PATH" ;; esac
 	export PATH
 }
+
+# nv_health_hook: make the fake nvim answer :checkhealth with $FAKE_HEALTH and --startuptime with $FAKE_STARTUP_MS
+# (a space separated list: the Nth run reports the Nth value, the last one repeats).
+nv_health_hook() {
+	export FAKE_NVIM_HOOK="$HOME/fakebin/health-hook.sh" FAKE_RUN_COUNT="$HOME/run-count"
+	: >"$FAKE_RUN_COUNT"
+	cat >"$FAKE_NVIM_HOOK" <<'HOOK'
+case "$*" in
+*checkhealth*) [ -n "${SHELL_NVIM_HEALTH_OUT-}" ] && cp "$FAKE_HEALTH" "$SHELL_NVIM_HEALTH_OUT" ;;
+*--startuptime*)
+	prev=""
+	for a in "$@"; do
+		[ "$prev" = "--startuptime" ] && log="$a"
+		prev="$a"
+	done
+	echo x >>"$FAKE_RUN_COUNT"
+	n="$(wc -l <"$FAKE_RUN_COUNT" | tr -d ' ')"
+	ms="$(printf '%s\n' $FAKE_STARTUP_MS | sed -n "${n}p")"
+	[ -n "$ms" ] || ms="$(printf '%s\n' $FAKE_STARTUP_MS | tail -n 1)"
+	printf '000.010  000.010: init\n%s  000.001: --- NVIM STARTED ---\n' "$ms" >"$log"
+	;;
+esac
+HOOK
+}
