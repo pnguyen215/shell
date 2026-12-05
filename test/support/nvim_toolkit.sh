@@ -146,7 +146,8 @@ HOOK
 # nv_fake_fzf   a fake `fzf` on PATH. FAKE_FZF_PICKS holds one block per fzf call, blocks separated by a `---` line (a single
 #               block answers every call). Each line of a block selects the first input line that contains it (every
 #               input line for @all, the first for @first); `@rc=N` exits N; an empty block exits 130 (Esc). Input and
-#               arguments of call N are kept in $FAKE_FZF_DIR/stdin.N and args.N. Needs t_setup ($HOME is a sandbox).
+#               arguments of call N are kept in $FAKE_FZF_DIR/stdin.N and args.N. With FAKE_FZF_PREVIEW=<first field>, the
+#               --preview command is run for that field and its output kept in preview.N. Needs t_setup ($HOME is a sandbox).
 nv_fake_fzf() {
 	mkdir -p "$HOME/fakebin"
 	cat >"$HOME/fakebin/fzf" <<'FAKE'
@@ -156,6 +157,14 @@ dir="${FAKE_FZF_DIR:?}"
 n="$(cat "$dir/count" 2>/dev/null || echo 0)"; n=$((n + 1)); echo "$n" >"$dir/count"
 printf '%s\n' "$@" >"$dir/args.$n"
 cat >"$dir/stdin.$n"
+# FAKE_FZF_PREVIEW=<first field>: run the --preview command for that field now (the picker deletes its files on exit).
+if [ -n "${FAKE_FZF_PREVIEW-}" ]; then
+	for a in "$@"; do
+		case "$a" in
+		--preview=*) sh -c "$(printf '%s' "${a#--preview=}" | sed "s/{1}/$FAKE_FZF_PREVIEW/")" >"$dir/preview.$n" 2>&1 ;;
+		esac
+	done
+fi
 bn="$n"
 printf '%s\n' "${FAKE_FZF_PICKS-}" | grep -qx -- '---' || bn=1
 block="$(printf '%s\n' "${FAKE_FZF_PICKS-}" | awk -v n="$bn" 'BEGIN { c = 1 } /^---$/ { c++; next } c == n { print }')"

@@ -14,7 +14,7 @@ shell::nvim::plugin::sync() {
 
 C="$HOME/.config/nvim-work"
 F="$SHELL_NVIM_PROFILES_DIR/work/features.conf"
-M="$C/lua/plugins/_managed.lua"
+M="$C/lua/plugins/zz_managed.lua"
 MI="$C/lua/shell_managed/init.lua"
 exists() { [ -e "$1" ] && echo yes || echo no; }
 state() { shell::nvim::feature::status --profile work --format keys | sed -n "s/^$1=//p"; }
@@ -122,7 +122,7 @@ t_has "dry-run sync is passed -n" "-n --profile work" "$(cat "$SYNC_LOG")"
 
 # --- generated files that are not ours ---------------------------------------------------------------
 printf 'return { { "mine/plugin" } }\n' >"$M"
-t_rc "hand-written _managed.lua is left alone" 0 shell::nvim::feature::toggle --profile work tools.lint
+t_rc "hand-written zz_managed.lua is left alone" 0 shell::nvim::feature::toggle --profile work tools.lint
 t_has "left alone: warning" "not a generated file" "$T_OUT"
 t_eq "left alone: content" 'return { { "mine/plugin" } }' "$(cat "$M")"
 rm -f "$M"
