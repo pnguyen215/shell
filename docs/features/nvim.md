@@ -293,6 +293,144 @@ Where projects come from: the recent list (`~/.shell-config/nvim/ide/recent`, ne
 
 If fzf is missing, `project::fzf` and `ide::preset_fzf` offer to install it and otherwise print the projects, or the presets, and the direct commands.
 
+## Navigation, hover and keymap profiles
+
+IntelliJ-style code navigation and hover documentation, and switchable VS Code / IntelliJ keymaps. Everything is a registry feature (off by default), so nothing is hand-edited in Lua: `shell::nvim::feature::enable nav.goto nav.calls nav.hover` and `shell::nvim::ide::keymap use vscode`. All of it needs a language server (`lsp.core`); without one a clear message says so (nothing breaks).
+
+| Feature       | What it adds                                                                                                                            | Default key                                           |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `nav.goto`    | Type definition, implementation and signature help with a message instead of an error when no server is attached                        | `gy` type, `gK` signature (`gd` `gi` `gr` stay as they were) |
+| `nav.calls`   | Incoming calls (who calls this), outgoing calls (what it calls) and references, in a list with preview (trouble, telescope, fzf-lua, else quickfix); capped (`nav.max_items`) | `<leader>ci` `<leader>co` `<leader>cR`                |
+| `nav.hover`   | Documentation of the symbol under the cursor (GoDoc, JavaDoc, docstrings, JSDoc, whatever the server returns) in a floating window; man page or `:help` when no server is attached | `K`: press again to enter, `<C-d>` `<C-u>` scroll, `q` or `<Esc>` dismiss |
+| `nav.mouse`   | Optional mouse support: hover after a pause (`nav.hover_delay`), Ctrl+Click or Alt+Click goes to the definition. Needs `nav.hover`        | mouse                                                 |
+| `keymap.vscode` / `keymap.intellij` | The VS Code or IntelliJ profile (they switch each other off); neither on means `default` | see the tables below                                  |
+
+Requests are asynchronous, a newer hover cancels the older one, mouse hover is debounced, and result lists are capped, so typing and scrolling are never blocked. Inside Neovim: `:ShellKeys` opens the cheat sheet of the profile in effect, `:ShellKeymap <profile>` switches live (the old profile's keys are removed first).
+
+### Clicking: what terminals deliver
+
+Terminals report mouse clicks to Neovim with the Shift, Alt and Ctrl modifiers only. **Cmd+Click is never delivered** (the terminal keeps it for opening links), so there is no Cmd+Click mapping; use `gd`, `<C-]>` or `<C-b>`. **Ctrl+Click** is delivered by most terminals on Linux and Windows (WSL), but on macOS Terminal and iTerm2 a Ctrl+Click is a right click, so use **Alt+Click** there (iTerm2: Profiles, Keys, Left Option key = Esc+; kitty and WezTerm deliver both). The mouse is optional and off until `nav.mouse` is on.
+
+### Keymap profiles
+
+`shell::nvim::ide::keymap list|use|cheat|conflicts|pick`. `default` is today's layout: only the new keys of the features above and of the git views. `vscode` and `intellij` cover go to file, go to symbol, find in files, find and replace, definition, references, rename, code action, format, comment toggle, move and duplicate line, multi-cursor-like editing (`cgn`: select the next occurrence, change it, `.` repeats), tree, terminal, buffer switching, close buffer, open recent project, and git. Window focus keeps `<C-h>` `<C-j>` `<C-k>` `<C-l>`.
+
+Switching writes the flags and regenerates `lua/shell_managed/ide_keymaps_data.lua`, so the previous profile's keys are gone at the next start; `:ShellKeymap` does it live, removing every key it mapped first. Conflicts with the language, search, AI and IDE keymaps are reported by `shell::nvim::ide::keymap conflicts [profile]` and by `shell::nvim::keymap::conflicts`.
+
+**Terminal limits.** Many terminals cannot send some keys: `shift` = Ctrl+Shift combinations, `cmd` = Cmd/Super keys, `tab` = Ctrl+Tab and Ctrl+PageUp/Down, `alt` = Alt/Option keys (macOS Terminal and iTerm2 need Option sent as Meta), `ctrl` = keys that collide with a terminal control code (Ctrl+/ arrives as Ctrl+_, Ctrl+Q is flow control, Ctrl+. and Ctrl+backtick are not sent). Each limited key has a fallback that always works and is mapped too; a fallback written as "exists already" is a key that the starter config already has.
+
+#### `default` profile
+
+| Action | Mode | Key | Fallback (always works) | Terminal limit | What it does |
+| ------ | ---- | --- | ----------------------- | -------------- | ------------ |
+| `type_definition` | n | `gy` | - | - | Go to the type definition |
+| `signature_help` | n | `gK` | - | - | Show the signature of the call under the cursor |
+| `references_list` | n | `<leader>cR` | - | - | References in a list with preview |
+| `incoming_calls` | n | `<leader>ci` | - | - | Incoming calls: who calls this function |
+| `outgoing_calls` | n | `<leader>co` | - | - | Outgoing calls: what this function calls |
+| `git_history_repo` | n | `<leader>gl` | - | - | Git: history of the repository (fzf) |
+| `git_history_file` | n | `<leader>gf` | - | - | Git: history of this file (fzf) |
+| `git_history_lines` | v | `<leader>gl` | - | - | Git: history of the selected lines (fzf) |
+| `git_blame_line` | n | `<leader>gm` | - | - | Git: who changed this line (popup) |
+| `git_blame_toggle` | n | `<leader>gB` | - | - | Git: blame the whole file (toggle) |
+| `git_blame_browse` | n | `<leader>go` | - | - | Git: open the commit of this line |
+| `git_graph` | n | `<leader>gG` | - | - | Git: commit graph |
+| `git_diff_head` | n | `<leader>gd` | - | - | Git: diff of this file against HEAD |
+| `git_diff_rev` | n | `<leader>gD` | - | - | Git: diff of this file against a revision |
+| `git_commit_detail` | n | `<leader>gc` | - | - | Git: details of a commit (files and diffs) |
+
+#### `vscode` profile
+
+| Action | Mode | Key | Fallback (always works) | Terminal limit | What it does |
+| ------ | ---- | --- | ----------------------- | -------------- | ------------ |
+| `goto_file` | n | `<C-p>` | `<leader>ff` (exists already) | - | Go to file |
+| `goto_symbol` | n | `<C-S-o>` | `<leader>so` | shift | Go to symbol in this file |
+| `find_in_files` | n | `<C-S-f>` | `<leader>sf` | shift | Find in files |
+| `find_replace` | n | `<C-S-h>` | `<leader>sr` | shift | Find and replace |
+| `goto_definition` | n | `<C-]>` | `gd` (exists already) | - | Go to definition |
+| `type_definition` | n | - | `gy` | - | Go to the type definition |
+| `implementation` | n | `<C-F12>` | `gi` (exists already) | shift | Go to implementations |
+| `find_references` | n | `<S-F12>` | `gr` (exists already) | shift | Find references |
+| `signature_help` | n | `<C-S-Space>` | `gK` | shift | Parameter hints |
+| `rename` | n | `<F2>` | `<leader>rn` (exists already) | - | Rename symbol |
+| `code_action` | n | `<C-.>` | `<leader>ca` (exists already) | ctrl | Code action / quick fix |
+| `format` | n | `<S-A-f>` | `<leader>cf` (exists already) | alt | Format the document |
+| `hover` | n | - | `K` (exists already) | - | Show hover documentation |
+| `comment_toggle` | nv | `<C-/>` | `<leader>/` | ctrl | Toggle line comment (Ctrl+/ arrives as Ctrl+_ in most terminals; both are mapped) |
+| `move_line_up` | nv | `<A-k>` | `<leader>mk` | alt | Move line up |
+| `move_line_down` | nv | `<A-j>` | `<leader>mj` | alt | Move line down |
+| `duplicate_line` | nv | `<A-S-j>` | `<leader>dl` | alt | Duplicate line |
+| `multicursor` | nv | `<A-d>` | `<leader>mc` | alt | Select the next occurrence and edit it (cgn, then . repeats) |
+| `toggle_tree` | n | `<C-b>` | `<leader>E` (exists already) | - | Toggle the file tree |
+| `toggle_terminal` | n | `<C-`>` | `<C-\>` (exists already) | ctrl | Toggle the terminal panel |
+| `next_buffer` | n | `<C-PageDown>` | `<A-l>` | tab | Next buffer (tab) |
+| `prev_buffer` | n | `<C-PageUp>` | `<A-h>` | tab | Previous buffer (tab) |
+| `close_buffer` | n | `<A-w>` | `<leader>bd` (exists already) | alt | Close the buffer |
+| `recent_project` | n | `<C-A-r>` | `<leader>pp` | alt | Open a recent project (changes the directory) |
+| `incoming_calls` | n | - | `<leader>ci` | - | Incoming calls |
+| `outgoing_calls` | n | - | `<leader>co` | - | Outgoing calls |
+| `references_list` | n | - | `<leader>cR` | - | References in a list |
+| `focus_left` | n | - | `<C-h>` (exists already) | - | Focus the window on the left |
+| `focus_down` | n | - | `<C-j>` (exists already) | - | Focus the window below |
+| `focus_up` | n | - | `<C-k>` (exists already) | - | Focus the window above |
+| `focus_right` | n | - | `<C-l>` (exists already) | - | Focus the window on the right |
+| `git_history_repo` | n | `<leader>gl` | - | - | Git: history of the repository (fzf) |
+| `git_history_file` | n | `<leader>gf` | - | - | Git: history of this file (fzf) |
+| `git_history_lines` | v | `<leader>gl` | - | - | Git: history of the selected lines (fzf) |
+| `git_blame_line` | n | `<leader>gm` | - | - | Git: who changed this line (popup) |
+| `git_blame_toggle` | n | `<leader>gB` | - | - | Git: blame the whole file (toggle) |
+| `git_blame_browse` | n | `<leader>go` | - | - | Git: open the commit of this line |
+| `git_graph` | n | `<leader>gG` | - | - | Git: commit graph |
+| `git_diff_head` | n | `<leader>gd` | - | - | Git: diff of this file against HEAD |
+| `git_diff_rev` | n | `<leader>gD` | - | - | Git: diff of this file against a revision |
+| `git_commit_detail` | n | `<leader>gc` | - | - | Git: details of a commit (files and diffs) |
+
+#### `intellij` profile
+
+| Action | Mode | Key | Fallback (always works) | Terminal limit | What it does |
+| ------ | ---- | --- | ----------------------- | -------------- | ------------ |
+| `goto_file` | n | `<C-S-n>` | `<leader>ff` (exists already) | shift | Go to file (Search Everywhere) |
+| `goto_symbol` | n | `<C-A-o>` | `<leader>so` | alt | Go to symbol |
+| `find_in_files` | n | `<C-S-f>` | `<leader>sf` | shift | Find in files |
+| `find_replace` | n | `<C-S-r>` | `<leader>sr` | shift | Replace in files |
+| `goto_definition` | n | `<C-b>` | `gd` (exists already) | - | Go to definition (Ctrl+B) |
+| `type_definition` | n | `<C-S-b>` | `gy` | shift | Go to type declaration |
+| `implementation` | n | `<C-A-b>` | `gi` (exists already) | alt | Go to implementation |
+| `find_references` | n | `<A-F7>` | `gr` (exists already) | alt | Find usages |
+| `signature_help` | n | `<C-p>` | `gK` | - | Parameter info |
+| `rename` | n | `<S-F6>` | `<leader>rn` (exists already) | shift | Rename |
+| `code_action` | n | `<A-CR>` | `<leader>ca` (exists already) | alt | Show context actions |
+| `format` | n | `<C-A-l>` | `<leader>cf` (exists already) | alt | Reformat code |
+| `hover` | n | `<C-q>` | `K` (exists already) | ctrl | Quick documentation (Ctrl+Q is flow control in many terminals: K works everywhere) |
+| `comment_toggle` | nv | `<C-/>` | `<leader>/` | ctrl | Comment with line comment |
+| `move_line_up` | nv | `<A-S-Up>` | `<leader>mk` | shift | Move line up |
+| `move_line_down` | nv | `<A-S-Down>` | `<leader>mj` | shift | Move line down |
+| `duplicate_line` | nv | `<A-d>` | `<leader>dl` | alt | Duplicate line |
+| `multicursor` | nv | `<A-n>` | `<leader>mc` | alt | Select the next occurrence and edit it (cgn, then . repeats) |
+| `toggle_tree` | n | `<A-1>` | `<leader>E` (exists already) | alt | Project tool window |
+| `toggle_terminal` | n | `<A-F12>` | `<C-\>` (exists already) | alt | Terminal tool window |
+| `next_buffer` | n | `<A-Right>` | `<A-l>` | alt | Next tab |
+| `prev_buffer` | n | `<A-Left>` | `<A-h>` | alt | Previous tab |
+| `close_buffer` | n | `<C-F4>` | `<leader>bd` (exists already) | ctrl | Close the tab |
+| `recent_project` | n | `<C-A-r>` | `<leader>pp` | alt | Open a recent project (changes the directory) |
+| `incoming_calls` | n | `<C-A-h>` | `<leader>ci` | alt | Call hierarchy: callers |
+| `outgoing_calls` | n | - | `<leader>co` | - | Call hierarchy: callees |
+| `references_list` | n | - | `<leader>cR` | - | Usages in a list |
+| `focus_left` | n | - | `<C-h>` (exists already) | - | Focus the window on the left |
+| `focus_down` | n | - | `<C-j>` (exists already) | - | Focus the window below |
+| `focus_up` | n | - | `<C-k>` (exists already) | - | Focus the window above |
+| `focus_right` | n | - | `<C-l>` (exists already) | - | Focus the window on the right |
+| `git_history_repo` | n | `<leader>gl` | - | - | Git: history of the repository (fzf) |
+| `git_history_file` | n | `<leader>gf` | - | - | Git: history of this file (fzf) |
+| `git_history_lines` | v | `<leader>gl` | - | - | Git: history of the selected lines (fzf) |
+| `git_blame_line` | n | `<leader>gm` | - | - | Git: who changed this line (popup) |
+| `git_blame_toggle` | n | `<leader>gB` | - | - | Git: blame the whole file (toggle) |
+| `git_blame_browse` | n | `<leader>go` | - | - | Git: open the commit of this line |
+| `git_graph` | n | `<leader>gG` | - | - | Git: commit graph |
+| `git_diff_head` | n | `<leader>gd` | - | - | Git: diff of this file against HEAD |
+| `git_diff_rev` | n | `<leader>gD` | - | - | Git: diff of this file against a revision |
+| `git_commit_detail` | n | `<leader>gc` | - | - | Git: details of a commit (files and diffs) |
+
 ## Profiles
 
 A profile is a `NVIM_APPNAME`: its config, data, state and cache directories are separate. Profile `work` is app name `nvim-work`; `default` is plain `nvim`. A name is 1–64 characters of letters, digits, `.`, `_`, `-`.
@@ -397,12 +535,14 @@ Every public function, with its main flags, an example and the feature key that 
 | `ide::fzf`                  | Pick single IDE components with fzf                              | `-n -y --sync`                                                     | `ide::fzf`                               | `ide.*`                               |
 | `ide::conflicts`            | IDE keys another feature also claims (exit 7)                    | `--profile`                                                        | `ide::conflicts`                         | `ide.*`                               |
 | `ide::keys`                 | Keys of the enabled IDE components                               | `--profile`                                                        | `ide::keys`                              | `ide.*`                               |
+| `ide::keymap [list\|use <p>\|cheat [p]\|conflicts [p]\|pick]` | Show, switch and check the keymap profiles `default`, `vscode`, `intellij`. `use` flips `keymap.vscode` or `keymap.intellij` (exclusive; `default` turns both off); `cheat` prints keys, fallbacks and terminal limits; `conflicts` compares the profile with every enabled feature (exit 7); `pick` chooses in fzf with the cheat sheet as preview. Exit 3 for an unknown profile. | `--profile -n -y -q` |
 | `project::open`             | Open a project in the IDE workspace (profile, preset, layout)    | `--profile --preset --restore --last --clean --tree --terminal -n` | `project::open ~/code/app --clean`       | `ide.*`                               |
 | `project::fzf`              | Pick a project from recent and registered roots, then open it    | the `project::open` options                                        | `project::fzf`                           | `ide.*`                               |
 | `project::register`         | Add a project root to the picker                                 | `-n`                                                               | `project::register ~/code`               | -                                     |
 | `project::unregister`       | Remove a project root                                            | `-n`                                                               | `project::unregister ~/code`             | -                                     |
 | `project::list`             | Registered roots and the projects found in them                  | `--roots --plain`                                                  | `project::list --roots`                  | -                                     |
 | `project::recent`           | Recently opened projects, newest first                           | `--plain --clear -y`                                               | `project::recent`                        | -                                     |
+| `ide::keymap`               | Keymap profiles: list, use, cheat, conflicts, pick               | `--profile -n -y -q`                                               | `ide::keymap use vscode`                 | `ide::keymap`                         |
 | `ai::list`                  | AI features with state                                           |                                                                    | `ai::list`                               | `ai.*`                                |
 | `ai::enable`                | Enable Claude and/or OpenCode (turns the master on)              | `claude opencode all --sync -y`                                    | `ai::enable claude`                      | `ai.claude`, `ai.opencode`            |
 | `ai::disable`               | Disable providers (master untouched)                             | `all`                                                              | `ai::disable opencode`                   | `ai.claude`, `ai.opencode`            |
@@ -576,6 +716,12 @@ Layout: `<prefix>/share/shell-nvim/versions/<tag>`, a `current` symlink, a `prev
 | `ide.diagnostics`                                                                                                  | ide    | off     |                   | trouble (`<leader>xx`, `<leader>xX`)                                                                                           |
 | `ide.sessions`                                                                                                     | ide    | off     |                   | persistence.nvim (`<leader>Ss`, `Sl`, `Sd`)                                                                                    |
 | `ide.root`                                                                                                         | ide    | off     |                   | project root detection, no plugin (`<leader>pr`)                                                                               |
+| `nav.goto`    | nav | off | `lsp.core` | type definition `gy`, implementation, signature help `gK`, IDE keys of the keymap profile |
+| `nav.calls`   | nav | off | `lsp.core` | incoming calls `<leader>ci`, outgoing calls `<leader>co`, references list `<leader>cR` |
+| `nav.hover`   | nav | off | `lsp.core` | hover documentation on `K` in a floating window |
+| `nav.mouse`   | nav | off | `nav.hover` | mouse hover after a pause, Ctrl+Click / Alt+Click to the definition |
+| `keymap.vscode`   | keymap | off | | the VS Code keymap profile (switches `keymap.intellij` off) |
+| `keymap.intellij` | keymap | off | | the IntelliJ keymap profile (switches `keymap.vscode` off) |
 | `lang.python` `lang.go` `lang.java` `lang.css` `lang.html` `lang.javascript` `lang.bash` `lang.c`                  | lang   | off     | `lsp.core`        | the language's parsers, formatter, linter, debug adapter, filetype options and run key (Mason tools via `lang::install_tools`) |
 | `lang.react`                                                                                                       | lang   | off     | `lang.javascript` | JSX/TSX parsing, formatter, linter, organize imports                                                                           |
 | `lang.recommended`                                                                                                 | lang   | off     | every language    | the bundle: enabling it enables all of them                                                                                    |

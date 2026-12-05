@@ -1,0 +1,47 @@
+# Keymap profile: intellij. One action per line, tab separated:
+#   action  modes  key  fallback  limit  requires  description
+# key       the IDE key (<> notation); "-" when this profile has none
+# fallback  a working key for terminals that do not deliver `key`; "=<keys>" documents a key that already exists elsewhere and is not mapped again; "-" none
+# limit     -  delivered by terminals;  shift  Ctrl+Shift combos;  cmd  Cmd/Super keys;  tab  Ctrl+Tab;  alt  needs Option/Alt as Meta (macOS Terminal, iTerm);  ctrl  collides with a terminal control code
+# requires  the feature that owns the action ("-": any), the action is mapped only while it is on
+goto_file	n	<C-S-n>	=<leader>ff	shift	-	Go to file (Search Everywhere)
+goto_symbol	n	<C-A-o>	<leader>so	alt	-	Go to symbol
+find_in_files	n	<C-S-f>	<leader>sf	shift	-	Find in files
+find_replace	n	<C-S-r>	<leader>sr	shift	-	Replace in files
+goto_definition	n	<C-b>	=gd	-	-	Go to definition (Ctrl+B)
+type_definition	n	<C-S-b>	gy	shift	nav.goto	Go to type declaration
+implementation	n	<C-A-b>	=gi	alt	nav.goto	Go to implementation
+find_references	n	<A-F7>	=gr	alt	-	Find usages
+signature_help	n	<C-p>	gK	-	nav.goto	Parameter info
+rename	n	<S-F6>	=<leader>rn	shift	-	Rename
+code_action	n	<A-CR>	=<leader>ca	alt	-	Show context actions
+format	n	<C-A-l>	=<leader>cf	alt	-	Reformat code
+hover	n	<C-q>	=K	ctrl	nav.hover	Quick documentation (Ctrl+Q is flow control in many terminals: K works everywhere)
+comment_toggle	nv	<C-/>	<leader>/	ctrl	-	Comment with line comment
+move_line_up	nv	<A-S-Up>	<leader>mk	shift	-	Move line up
+move_line_down	nv	<A-S-Down>	<leader>mj	shift	-	Move line down
+duplicate_line	nv	<A-d>	<leader>dl	alt	-	Duplicate line
+multicursor	nv	<A-n>	<leader>mc	alt	-	Select the next occurrence and edit it (cgn, then . repeats)
+toggle_tree	n	<A-1>	=<leader>E	alt	ide.tree	Project tool window
+toggle_terminal	n	<A-F12>	=<C-\>	alt	ide.terminal	Terminal tool window
+next_buffer	n	<A-Right>	<A-l>	alt	-	Next tab
+prev_buffer	n	<A-Left>	<A-h>	alt	-	Previous tab
+close_buffer	n	<C-F4>	=<leader>bd	ctrl	-	Close the tab
+recent_project	n	<C-A-r>	<leader>pp	alt	-	Open a recent project (changes the directory)
+incoming_calls	n	<C-A-h>	<leader>ci	alt	nav.calls	Call hierarchy: callers
+outgoing_calls	n	-	<leader>co	-	nav.calls	Call hierarchy: callees
+references_list	n	-	<leader>cR	-	nav.calls	Usages in a list
+focus_left	n	-	=<C-h>	-	-	Focus the window on the left
+focus_down	n	-	=<C-j>	-	-	Focus the window below
+focus_up	n	-	=<C-k>	-	-	Focus the window above
+focus_right	n	-	=<C-l>	-	-	Focus the window on the right
+git_history_repo	n	<leader>gl	-	-	gitview.history	Git: history of the repository (fzf)
+git_history_file	n	<leader>gf	-	-	gitview.history	Git: history of this file (fzf)
+git_history_lines	v	<leader>gl	-	-	gitview.history	Git: history of the selected lines (fzf)
+git_blame_line	n	<leader>gm	-	-	gitview.blame	Git: who changed this line (popup)
+git_blame_toggle	n	<leader>gB	-	-	gitview.blame	Git: blame the whole file (toggle)
+git_blame_browse	n	<leader>go	-	-	gitview.blame	Git: open the commit of this line
+git_graph	n	<leader>gG	-	-	gitview.graph	Git: commit graph
+git_diff_head	n	<leader>gd	-	-	gitview.diff	Git: diff of this file against HEAD
+git_diff_rev	n	<leader>gD	-	-	gitview.diff	Git: diff of this file against a revision
+git_commit_detail	n	<leader>gc	-	-	gitview.diff	Git: details of a commit (files and diffs)
