@@ -142,3 +142,40 @@ case "$*" in
 esac
 HOOK
 }
+
+# nv_fake_fzf   a fake `fzf` on PATH. FAKE_FZF_PICKS holds one block per fzf call, blocks separated by a `---` line (a single
+#               block answers every call). Each line of a block selects the first input line that contains it (every
+#               input line for @all, the first for @first); `@rc=N` exits N; an empty block exits 130 (Esc). Input and
+#               arguments of call N are kept in $FAKE_FZF_DIR/stdin.N and args.N. Needs t_setup ($HOME is a sandbox).
+nv_fake_fzf() {
+	mkdir -p "$HOME/fakebin"
+	cat >"$HOME/fakebin/fzf" <<'FAKE'
+#!/bin/sh
+case "$1" in --version) echo "0.64.0 (fake)"; exit 0 ;; esac
+dir="${FAKE_FZF_DIR:?}"
+n="$(cat "$dir/count" 2>/dev/null || echo 0)"; n=$((n + 1)); echo "$n" >"$dir/count"
+printf '%s\n' "$@" >"$dir/args.$n"
+cat >"$dir/stdin.$n"
+bn="$n"
+printf '%s\n' "${FAKE_FZF_PICKS-}" | grep -qx -- '---' || bn=1
+block="$(printf '%s\n' "${FAKE_FZF_PICKS-}" | awk -v n="$bn" 'BEGIN { c = 1 } /^---$/ { c++; next } c == n { print }')"
+[ -z "$block" ] && exit 130
+case "$block" in @rc=*) exit "${block#@rc=}" ;; esac
+printf '%s\n' "$block" | while IFS= read -r want; do
+	[ -z "$want" ] && continue
+	case "$want" in
+	@all) cat "$dir/stdin.$n" ;;
+	@first) head -n 1 "$dir/stdin.$n" ;;
+	*) grep -F -m 1 -- "$want" "$dir/stdin.$n" ;;
+	esac
+done
+exit 0
+FAKE
+	chmod +x "$HOME/fakebin/fzf"
+	FAKE_FZF_DIR="$HOME/fake-fzf"
+	mkdir -p "$FAKE_FZF_DIR"
+	find "$FAKE_FZF_DIR" -type f -delete
+	export FAKE_FZF_DIR FAKE_FZF_PICKS=""
+	case ":$PATH:" in *":$HOME/fakebin:"*) ;; *) PATH="$HOME/fakebin:$PATH" ;; esac
+	export PATH
+}

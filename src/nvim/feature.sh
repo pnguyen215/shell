@@ -17,7 +17,7 @@
 # @internal
 # @description Parse one registry file into tab separated records (see the layout below). Invalid ids are skipped.
 #   feature: kind id group desc default requires exclusive plugins spec detect dir
-#   menu:    kind id group label desc run args dir
+#   menu:    kind id group label desc run args ask pick dir
 #   backup:  kind id path secret dir
 # @arg $1 string The file.
 # @arg $2 string Directory of the file (for `spec` paths).
@@ -31,7 +31,7 @@ _shell::nvim::registry_file() {
 	function emit(   out) {
 		if (kind == "") return
 		if (kind == "feature") out = "feature\t" id "\t" f["group"] "\t" f["desc"] "\t" f["default"] "\t" f["requires"] "\t" f["exclusive"] "\t" f["plugin"] "\t" f["spec"] "\t" f["detect"] "\t" dir
-		else if (kind == "menu") out = "menu\t" id "\t" f["group"] "\t" f["label"] "\t" f["desc"] "\t" f["run"] "\t" f["args"] "\t" dir
+		else if (kind == "menu") out = "menu\t" id "\t" f["group"] "\t" f["label"] "\t" f["desc"] "\t" f["run"] "\t" f["args"] "\t" f["ask"] "\t" f["pick"] "\t" dir
 		else if (kind == "backup") out = "backup\t" id "\t" f["path"] "\t" f["secret"] "\t" dir
 		else return
 		print out
