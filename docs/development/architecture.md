@@ -6,7 +6,7 @@
 
 1. Resolves `SHELL_DIR` from its own path by parameter expansion, without a subshell (bash: `BASH_SOURCE`, zsh: `${(%):-%x}`); an exported `SHELL_DIR` wins.
 2. Sources `constant/system.sh` (it defines `SHELL_SRC_DIR` and `SHELL_MODULE_GROUPS`) and `loader/lazy.sh` (the lazy-load machinery; it only defines functions).
-3. Loads the module groups in `SHELL_MODULE_GROUPS` — `constant core dependency lib markdown skill lang lang/git devops security bot alias` — files alphabetically (`lang/git` is the Git toolkit's `index.sh`; its subdirectories are not globbed). Nothing in a group depends on file order _at load time_; functions only call each other at run time. By default this goes through the lazy cache (below); `SHELL_LAZY=0` or `SHELL_DEBUG=1` loads everything eagerly instead.
+3. Loads the module groups in `SHELL_MODULE_GROUPS` — `constant core dependency lib markdown skill lang lang/git nvim devops security bot alias` — files alphabetically (`lang/git` is the Git toolkit's `index.sh`; its subdirectories are not globbed). Nothing in a group depends on file order _at load time_; functions only call each other at run time. By default this goes through the lazy cache (below); `SHELL_LAZY=0` or `SHELL_DEBUG=1` loads everything eagerly instead.
 4. Sets the OS cache (`SHELL_OS_TYPE`) from `$OSTYPE`, so no `uname` runs at load.
 
 A file that fails to load is reported on stderr and counted in `SHELL_LOAD_ERRORS`; the rest still loads. `SHELL_DEBUG=1` traces every file.
@@ -36,7 +36,8 @@ lib        fs, net, process, permission, strings, conf, ini, profile, bookmark, 
 markdown   Markdown / Telegram MarkdownV2 / plain-text document builder (no dependencies besides core)
 skill      agent-skills installer (install, upgrade, uninstall, sync, list), built on lib/net;
            audit.sh links Cloudflare's security-audit skill from a managed git clone
-lang · devops · security · bot   domain modules built on lib
+lang · nvim · devops · security · bot   domain modules built on lib
+                                (nvim: the Neovim toolkit, docs/features/nvim.md)
                                 (security: crypto, and the security investigation modules security_*.sh, docs/features/security.md)
 alias      aliases onto documented functions
 ```

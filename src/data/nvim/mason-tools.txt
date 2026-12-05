@@ -1,0 +1,3 @@
+# Extra Mason packages for this profile, one per line (comments start with #).
+# `shell::nvim::tools::sync` installs these together with the per-language presets.
+# Package names: https://mason-registry.dev/registry/list

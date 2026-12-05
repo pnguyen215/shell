@@ -638,6 +638,12 @@ alias snmdr="shell::nvm::doctor"
 alias snmon="shell::nvm::autouse::on" # switch Node automatically on cd (.nvmrc)
 alias snmoff="shell::nvm::autouse::off"
 
+# Shell nvim aliases
+alias snvim="shell::nvim::manage" # Neovim control panel (fzf menu)
+alias snvim-n="shell::nvim::manage -n"
+alias snvf="shell::nvim::feature::fzf" # turn Neovim features on or off
+alias snvf-s="shell::nvim::feature::status"
+
 # ///////////////////
 # Shell ssh aliases
 # //////////////////
