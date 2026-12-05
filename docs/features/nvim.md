@@ -1,0 +1,584 @@
+# Neovim toolkit
+
+`shell::nvim::*` installs and manages a Neovim environment: the editor itself, isolated profiles, a starter Lua config, themes, language presets, search and replace presets, AI integration (Claude, OpenCode), Mason tools, plugins, health checks, backups and clean removal. Every piece is a separate function; `shell::nvim::setup` strings them together.
+
+Conventions shared by every function:
+
+- `-h | --help` prints usage. Anything that changes state takes `-n | --dry-run` (print the actions, change nothing), `-y | --yes` (skip the confirmation; without a terminal a confirmation is an error, never a silent yes) and `-q | --quiet`; `-v | --verbose` shows the detail.
+- Safe to repeat: a second run only fills in what is missing. Nothing you wrote is overwritten without `--force`, and `--force` archives the old config first.
+- Exit codes follow the library: `0` success, `1` failure, `2` invalid input, `3` not found, `7` already exists, `9` declined.
+- Nothing is installed system-wide and `sudo` is used only when a package manager is needed. Neovim goes under `~/.local` unless you pass `--prefix`.
+
+## Getting started
+
+```bash
+shell::nvim::setup -n                      # see every step first
+shell::nvim::setup --profile work --preset standard --lang "lua go python"
+shell::nvim::profile::switch work          # make it the active profile in this shell
+NVIM_APPNAME=nvim-work nvim
+```
+
+`setup` runs, in order: `env` (install missing dependencies) → `install` (Neovim) → `profile` (create it with a starter config, or fill in the missing files of an existing one) → `plugins` → `tools` → `health`. It stops at the first failure and prints a summary; run it again after fixing the cause. Use `--skip env,tools` to leave steps out and `--activate` to switch to the profile at the end.
+
+Put the PATH line in your shell profile once: `export PATH="$HOME/.local/bin:$PATH"` (`install` tells you when it is missing).
+
+## Quick start
+
+The exact order on a fresh machine. Every step is safe to repeat, and every command takes `-n` to show what it would do first.
+
+```bash
+# 1. Dependencies: git, curl, a C compiler, make, ripgrep, fd, node, python3 ...
+shell::nvim::env::check                       # exit 3 lists what is missing
+shell::nvim::env::install                     # installs the missing ones with your package manager
+
+# 2. Neovim itself (checksum verified, under ~/.local)
+shell::nvim::install
+
+# 3. A profile (its own config, data, state and cache), made active in this shell
+shell::nvim::profile::create work --preset standard
+shell::nvim::profile::switch work
+
+# 4. The starter config (create already wrote it; this fills in anything missing and never overwrites your edits)
+shell::nvim::scaffold --profile work --preset standard
+
+# 5. A theme
+shell::nvim::theme::fzf                       # or: shell::nvim::theme::apply tokyonight
+
+# 6. Languages (picker, or name them; --install-tools also installs servers, formatters and linters)
+shell::nvim::lang::fzf
+shell::nvim::lang::enable python go javascript react --install-tools
+
+# 7. Search and replace
+shell::nvim::search::apply telescope grugfar flash quickfix
+
+# 8. AI (optional; the master switch is off until you enable a provider)
+shell::nvim::ai::enable claude
+shell::nvim::ai::set claude --model sonnet
+export ANTHROPIC_API_KEY=...                  # or: shell::nvim::ai::key claude, or just sign in with `claude`
+shell::nvim::ai::test
+
+# 9. Health check, and the keys of everything you enabled
+shell::nvim::health::check
+shell::nvim::keymap::conflicts
+
+# 10. A first backup
+shell::nvim::backup::create --keep 5
+```
+
+`shell::nvim::setup` runs steps 1–4 in one go; `shell::nvim::manage` (alias `snvim`) is the menu for all of it, so you can do steps 5–10 from there too. Start Neovim with `NVIM_APPNAME=nvim-work nvim` (or `nvim-work` after `shell::nvim::profile::alias`).
+
+## New laptop from a backup
+
+On the old machine, make one portable archive (no secrets in it):
+
+```bash
+shell::nvim::backup::export work work-setup.tar.gz
+```
+
+On the new machine, in this order:
+
+```bash
+# 1. the library (see the README), then the dependencies and Neovim
+shell::nvim::env::check && shell::nvim::env::install
+shell::nvim::install
+
+# 2. recreate the profile: config, lockfile, feature flags (languages, search, AI master switch), theme, AI settings
+shell::nvim::backup::import work-setup.tar.gz
+shell::nvim::profile::switch work
+
+# 3. secrets are never in a backup: set them again (environment variable, key store, or sign in with the tool)
+shell::nvim::ai::key claude                   # or export ANTHROPIC_API_KEY, or run `claude` and sign in
+
+# 4. install the language servers and tools of the enabled languages
+shell::nvim::lang::install_tools
+
+# 5. check everything
+shell::nvim::health::check
+shell::nvim::ai::test
+shell::nvim::keymap::conflicts
+```
+
+`import` reinstalls the plugins from the lockfile and regenerates the managed Lua layer, so languages, search presets and AI keymaps come back exactly as they were. An existing profile needs `--force` (its current state is archived first). Restoring a `backup::create` archive instead of an export is `shell::nvim::backup::restore --pick`.
+
+## The control panel
+
+`shell::nvim::manage` opens an fzf menu: first the groups (Install and Upgrade, Profiles, Themes, Languages, Search and Replace, Feature Toggles, AI, Backup and Restore, Health and Diagnostics, Uninstall and Cleanup), then the entries of the group you pick. Every row has a one-sentence description, the preview pane explains what Enter will run, and the header shows the profile, the active theme, how many features are on and when the last backup was made. Esc steps back, then leaves. The menu only calls the functions documented below.
+
+Without the menu: `shell::nvim::manage --list` prints every entry; `shell::nvim::manage --run 20-profiles/switch work` runs one (extra arguments go to its function); `-n` prints the command instead of running it. If fzf is missing, `manage` offers to install it and otherwise prints the entries and how to run them.
+
+## Feature toggles
+
+A feature is a named switch for one part of the config: `lsp.completion`, `tools.git`, `theme.dracula`, ... State is one file per profile, `~/.shell-config/nvim/profiles/<profile>/features.conf`:
+
+```
+# Neovim feature flags. One key per line: <feature>=on|off.
+tools.lint=off
+theme.dracula=on
+```
+
+You can edit it by hand (comments and unknown keys are kept) and run `shell::nvim::feature::sync`, or use the functions. From it the toolkit generates a managed Lua layer in the profile's config: `lua/shell_managed/init.lua` (the flags, and `require("shell_managed").on("tools.git")` for your own specs) and `lua/plugins/zz_managed.lua`, which switches the plugins of disabled features off with lazy.nvim's `enabled = false`, adds the specs of enabled features (themes) and applies the theme. Both start with a `GENERATED` header and are rewritten atomically; a file of that name without the header is yours and is never touched. Your own files are never edited.
+
+```bash
+shell::nvim::feature::status                       # FEATURE  GROUP  STATE  DESCRIPTION
+shell::nvim::feature::disable tools.lint
+shell::nvim::feature::enable lsp.completion        # offers to enable lsp.core if it is off
+shell::nvim::feature::disable lsp.core --cascade   # also disables what depends on it
+shell::nvim::feature::toggle ui.statusline --sync  # and run the headless plugin sync now
+```
+
+Changes take effect at the next Neovim start. `--sync` also installs the plugins of newly enabled features and removes the unused ones. Enabling a feature that needs others (`requires`) lists them and asks; disabling one that enabled features depend on warns and asks (`--cascade` disables those too). Features that exclude each other (themes) switch the other one off. Until a profile has an explicit setting, a feature is on when its starter-config file exists (for example `lua/plugins/dap.lua` for `debug.dap`) and otherwise follows the registry default, so profiles made before this feature keep what they have.
+
+## Themes
+
+```bash
+shell::nvim::theme::list
+shell::nvim::theme::fzf            # description and plugin in the preview; Enter applies
+shell::nvim::theme::apply dracula  # install the plugin (headless sync) and apply
+shell::nvim::theme::current
+shell::nvim::theme::reset          # back to your config's own colorscheme
+```
+
+Presets: `dracula`, `monokai` (the Sublime Text look), `tokyonight`, `catppuccin`, `gruvbox`, `onedark`, `nord`. A theme is the feature `theme.<name>`, so the choice is kept in `features.conf` and travels in backups. The colorscheme is applied once every plugin has loaded (`User LazyDone`), so it wins over the colorscheme of the starter config. `theme.statusline_follow` (off by default) forces lualine to `theme = "auto"` so the statusline follows the theme even if you set one by hand.
+
+## Languages
+
+```bash
+shell::nvim::lang::list                        # state, missing executables, description
+shell::nvim::lang::enable python go --install-tools
+shell::nvim::lang::enable --recommended -y     # every language
+shell::nvim::lang::status                      # which enabled language lacks an executable (exit 3)
+shell::nvim::lang::install_tools               # headless Mason install for the enabled languages
+shell::nvim::lang::disable java
+shell::nvim::lang::fzf                         # Tab marks several; the preview shows the toolchain
+```
+
+Each language is a feature (`lang.python`, `lang.go`, `lang.java`, `lang.css`, `lang.html`, `lang.javascript`, `lang.react`, `lang.bash`, `lang.c`) with its own flag. `lang.recommended` bundles all of them. Turning a language on adds, through the managed layer: its tree-sitter parsers, a formatter (conform), a linter (nvim-lint), a debug adapter where one applies (needs `debug.dap`), filetype options (indent width, tabs for Go, colour column) and a buffer-local run key. The language server and tools are Mason packages (`lang::install_tools`).
+
+| Language   | Server and tools                                 | Needs on the machine | Debug                         |
+| ---------- | ------------------------------------------------ | -------------------- | ----------------------------- |
+| Python     | pyright, ruff (format, lint), debugpy            | `python3`, `node`    | debugpy                       |
+| Go         | gopls, goimports, gofumpt, golangci-lint, delve  | `go`, `cc`           | delve                         |
+| Java       | jdtls, google-java-format                        | `java`, `javac`      | not preset (needs nvim-jdtls) |
+| CSS        | css-lsp, prettier                                | `node`, `npm`        | none                          |
+| HTML       | html-lsp, prettier                               | `node`, `npm`        | none                          |
+| JavaScript | typescript-language-server, prettier, eslint_d   | `node`, `npm`        | js-debug                      |
+| React      | the JavaScript set, plus tsx parsing and imports | `node`, `npm`        | js-debug                      |
+| Bash       | bash-language-server, shfmt, shellcheck          | `node`, `npm`        | none                          |
+| C and C++  | clangd, clang-format, codelldb                   | `cc`, `make`         | codelldb                      |
+
+A missing executable never fails silently: `enable` and `status` print `lang.go needs go cc on this machine (install Go ...)` with an install hint, and `status` exits 3. The language is still enabled (it is a choice about your config), so you can install the runtime afterwards. React needs JavaScript (`enable` turns it on after asking; `disable javascript --cascade` removes both). Add a language of your own with a `[feature lang.<name>]` section in a registry drop-in (see [Extending](#extending-the-toolkit)).
+
+## Search and replace
+
+```bash
+shell::nvim::search::list
+shell::nvim::search::apply telescope grugfar flash quickfix
+shell::nvim::search::apply fzflua              # replaces telescope: the pair is exclusive
+shell::nvim::search::deps                      # is ripgrep (rg) installed? fd?
+shell::nvim::search::remove flash
+shell::nvim::search::fzf
+shell::nvim::keymap::conflicts                 # keys claimed twice (exit 7)
+```
+
+| Preset             | What it adds                                                      | Needs             |
+| ------------------ | ----------------------------------------------------------------- | ----------------- |
+| `search.telescope` | fuzzy file and text search with Telescope (`<leader>s*`)          | `rg`, `fd`        |
+| `search.fzflua`    | the same with fzf-lua (exclusive with telescope)                  | `rg`, `fd`, `fzf` |
+| `search.grugfar`   | project-wide search and replace in an editable buffer             | `rg`              |
+| `search.spectre`   | project-wide replace with a result list (exclusive with grug-far) | `rg`, `sed`       |
+| `search.flash`     | jump anywhere with `s`, select tree-sitter nodes with `S`         |                   |
+| `search.quickfix`  | quickfix and location-list toggles, stepping and a better preview |                   |
+
+The starter picker keeps `<leader>f*`; these presets add `<leader>s*`, `<leader>sR`/`sW` (replace), `s`/`S`, `<leader>x*`, `]q` and `[q`. Features declare the keys they map (`key = n <leader>sg ...` in the registry), and `keymap::conflicts` compares them with each other, with your `lua/core/keymaps.lua`, with the language keys (`<leader>l*`) and the AI keys (`<leader>a*`). `search::apply`, `lang::enable` and `ai::enable` run the check afterwards and report; nothing is changed for you: turn one feature off or remap the key in `lua/user/init.lua`.
+
+## AI: Claude and OpenCode
+
+```bash
+shell::nvim::ai::enable claude opencode        # also turns the master switch on (asks)
+shell::nvim::ai::set claude --model sonnet
+shell::nvim::ai::set opencode --provider anthropic --model claude-sonnet-4-5
+shell::nvim::ai::status                        # master switch, program, credential source, model
+shell::nvim::ai::test                          # --version, credential, keymaps; exit 0 when all pass
+shell::nvim::ai::switch off                    # every AI keymap off at once; provider choices are kept
+shell::nvim::ai::switch on
+```
+
+**Approach.** Each provider is its own command line program run in a terminal split (`claude`, `opencode`), driven by Vim-style keys that paste a prompt into it. There is no AI Neovim plugin. The reasons: both tools change quickly and a split works with any version; nothing extra is installed, synced or trusted; Neovim starts as fast as before; and no third-party Lua ever sees a credential. If you prefer a plugin (for example `coder/claudecode.nvim` for editor diffs), add it in your own `lua/plugins/` file; the keys here do not depend on it.
+
+**Switches.** `ai.enabled` is the master switch (off by default). `ai.claude` and `ai.opencode` require it. While it is off nothing AI is generated: no keymap, no helper call. The provider flags keep their state, so `switch on` restores exactly what was enabled.
+
+**Keys.** Claude uses `<leader>ac`, OpenCode `<leader>ao`, followed by `c` toggle the split, `a` ask, `e` explain, `r` refactor, `d` edit. In visual mode the selection (with its file and line numbers) is sent; in normal mode the current file. `ask` and `edit` prompt for the question or the change first.
+
+**Credentials: never in a file.** No API key is written to generated Lua, `ai.conf`, `features.conf`, the registry or a backup. When Neovim starts a provider it looks for the key in this order and hands it only to that process:
+
+1. the environment variable (`ANTHROPIC_API_KEY` for Claude; for OpenCode the one of its provider: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY` or `GOOGLE_GENERATIVE_AI_API_KEY`, or the one named with `ai::set --env`);
+2. the library's key store `~/.shell-config/nvim/../key.conf` (`SHELL_KEY_FILE`, the file `shell::conf::key::*` uses). `shell::nvim::ai::key claude` stores a key there; it is typed without echo (or piped with `--stdin`) and never printed. The store holds base64, which is encoding, not encryption: it is excluded from backups and kept at mode 600.
+
+A sign-in the tool keeps itself (`~/.claude/.credentials.json`, OpenCode's `auth.json`) also counts; its content is never read. `status` and `test` report only where a credential comes from (`env (NAME)`, `key store (NAME)`, `login file`) or that it is missing. Settings that are not secret (model, provider) live in `~/.shell-config/nvim/profiles/<profile>/ai.conf` and are mirrored to `lua/shell_managed/ai.lua`.
+
+The library's agent-skills installer stays where it was: `shell::nvim::ai::skills` calls `shell::skill::audit::install`.
+
+## Profiles
+
+A profile is a `NVIM_APPNAME`: its config, data, state and cache directories are separate. Profile `work` is app name `nvim-work`; `default` is plain `nvim`. A name is 1–64 characters of letters, digits, `.`, `_`, `-`.
+
+```bash
+shell::nvim::profile::create experimental --preset minimal
+shell::nvim::profile::clone https://github.com/user/dotfiles.git lazy --branch main
+shell::nvim::profile::list
+shell::nvim::profile::switch lazy
+shell::nvim::profile::alias                # writes ~/.shell-config/nvim/aliases.sh: `nvim-lazy` runs that profile
+```
+
+The active profile is stored in `~/.shell-config/nvim/active`; a `NVIM_APPNAME` already exported in your shell wins over it. Every function that takes `--profile` uses the active one when you leave it out.
+
+## Backups
+
+```bash
+shell::nvim::backup::create --profile work             # config + managed files
+shell::nvim::backup::create --all --what "config managed data" --keep 5
+shell::nvim::backup::list --fzf                        # browse: manifest and contents in the preview
+shell::nvim::backup::restore --pick                    # choose, confirm, restore (current state archived first)
+shell::nvim::backup::restore --profile copy backup.tar.gz     # restore under another name
+shell::nvim::backup::export work work-setup.tar.gz     # one portable archive for another machine
+shell::nvim::backup::import work-setup.tar.gz          # recreate it and reinstall the plugins from the lockfile
+shell::nvim::backup::prune --all --keep 5
+```
+
+An archive is a `.tar.gz` with a `manifest` and one inner tar per part: `config` (the Neovim config with its `lazy-lock.json`), `managed` (the files the toolkit keeps under `~/.shell-config`: feature flags, theme choice, profile definition, your registry drop-ins and lockfile snapshots) and, on request, `data` (installed plugins and Mason packages), `state` and `cache`. Plugins are left out by default because the lockfile reinstalls them. Files that look like secrets (`.env`, `*.pem`, `*.key`, names containing `secret`, `token` or `credential`, `auth.json`, `.netrc`, ssh keys) are left out unless you pass `--include-secrets`, which prints a warning.
+
+Archives live in `~/.shell-config/backup/nvim` (directory mode 700, files 600). Restore and import treat the archive as untrusted: absolute paths, `..`, links pointing outside the tree and special files are refused. Each part is unpacked next to its destination and swapped in with a rename; if any part fails, everything is put back. Replacing an existing profile needs `--force` (or a yes in `--pick`) and archives its current state first. An archive made on another OS or architecture asks before restoring, and config files that mention the old home directory are reported.
+
+The set of managed files is not hard-coded: it is the registry's `[backup ...]` entries (see [Extending](#extending-the-toolkit)).
+
+## Function reference
+
+### Function index
+
+Every public function, with its main flags, an example and the feature key that switches the part of the config it affects (`-` means it has no toggle). All of them accept `-h | --help`; mutating ones also `-n | --dry-run` and `--profile P` where a profile is involved. Names are written without the `shell::nvim::` prefix.
+
+| Function                    | Purpose                                                          | Main flags                                      | Example                                  | Toggle key                        |
+| --------------------------- | ---------------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------- | --------------------------------- |
+| `setup`                     | Run env, install, profile, plugins, tools and health in order    | `--profile --preset --lang --skip --activate`   | `setup -n`                               | -                                 |
+| `manage`                    | fzf control panel for everything below                           | `--list --run <id> -n`                          | `manage --list`                          | -                                 |
+| `env::check`                | Report required and optional tools                               | `--missing --optional`                          | `env::check`                             | -                                 |
+| `env::install`              | Install missing dependencies                                     | `--optional -n -y`                              | `env::install -n`                        | -                                 |
+| `env::font`                 | Warn when no Nerd Font is installed                              |                                                 | `env::font`                              | -                                 |
+| `install`                   | Install a Neovim release (checksum verified)                     | `--channel --version --method --prefix --force` | `install stable`                         | -                                 |
+| `upgrade`                   | Install only when something newer exists                         | `[version]`                                     | `upgrade`                                | -                                 |
+| `rollback`                  | Return to the previous version                                   |                                                 | `rollback`                               | -                                 |
+| `versions`                  | List unpacked versions                                           | `--remote`                                      | `versions`                               | -                                 |
+| `profile::create`           | Create a profile, optionally with a starter config               | `--preset --force`                              | `profile::create work --preset standard` | -                                 |
+| `profile::list`             | List profiles                                                    | `--names`                                       | `profile::list`                          | -                                 |
+| `profile::current`          | Show the active profile                                          | `--appname`                                     | `profile::current`                       | -                                 |
+| `profile::switch`           | Make a profile active                                            |                                                 | `profile::switch work`                   | -                                 |
+| `profile::clone`            | Clone a config repository as a profile                           | `--branch --full --force`                       | `profile::clone <url> lazy`              | -                                 |
+| `profile::rename`           | Rename a profile (all four directories)                          | `--force`                                       | `profile::rename a b`                    | -                                 |
+| `profile::delete`           | Delete a profile after archiving its config                      | `--no-backup -y`                                | `profile::delete old`                    | -                                 |
+| `profile::alias`            | Generate an aliases file                                         | `--print`                                       | `profile::alias`                         | -                                 |
+| `scaffold`                  | Write the starter Lua config (missing files only)                | `--preset --picker --with --without --status`   | `scaffold --profile work`                | -                                 |
+| `tools::list`               | Show the Mason packages that would be installed                  | `--lang --langs --no-file`                      | `tools::list --lang go`                  | `lang.*`                          |
+| `tools::add`                | Add packages to `mason-tools.txt`                                |                                                 | `tools::add taplo`                       | -                                 |
+| `tools::sync`               | Install them in a headless Neovim                                | `--lang --only --timeout`                       | `tools::sync --lang python`              | `lang.*`                          |
+| `plugin::sync`              | Install and clean plugins                                        | `--no-snapshot`                                 | `plugin::sync`                           | any                               |
+| `plugin::update`            | Update plugins to the latest                                     |                                                 | `plugin::update`                         | -                                 |
+| `plugin::restore`           | Install exactly what the lockfile pins                           |                                                 | `plugin::restore`                        | -                                 |
+| `plugin::clean`             | Remove unused plugins                                            |                                                 | `plugin::clean`                          | -                                 |
+| `plugin::list`              | List installed plugins with commits                              |                                                 | `plugin::list`                           | -                                 |
+| `plugin::snapshot`          | Save the lockfile                                                | `--label`                                       | `plugin::snapshot --label before`        | -                                 |
+| `plugin::snapshot::list`    | List lockfile snapshots                                          |                                                 | `plugin::snapshot::list`                 | -                                 |
+| `plugin::snapshot::restore` | Put back a snapshot                                              | `[id\|latest] --apply`                          | `plugin::snapshot::restore latest`       | -                                 |
+| `health::check`             | Summarise `:checkhealth`                                         | `--strict --out`                                | `health::check`                          | -                                 |
+| `health::startup`           | Measure startup time against a baseline                          | `--runs --threshold --save-baseline`            | `health::startup`                        | -                                 |
+| `info`                      | Versions, paths, profiles, counts                                | `--short`                                       | `info`                                   | -                                 |
+| `feature::enable`           | Turn features on                                                 | `-y --sync`                                     | `feature::enable tools.git`              | any                               |
+| `feature::disable`          | Turn features off                                                | `--cascade`                                     | `feature::disable tools.lint`            | any                               |
+| `feature::toggle`           | Flip features                                                    | `-y --sync`                                     | `feature::toggle debug.dap`              | any                               |
+| `feature::status`           | Table of features and states                                     | `--group --format`                              | `feature::status --group lang`           | -                                 |
+| `feature::list`             | Registered features with defaults                                | `--group --keys`                                | `feature::list`                          | -                                 |
+| `feature::sync`             | Regenerate the managed Lua layer                                 | `--plugins`                                     | `feature::sync`                          | -                                 |
+| `feature::fzf`              | Multi-select picker                                              | `--group --sync`                                | `feature::fzf --group lsp`               | any                               |
+| `theme::list`               | List themes                                                      | `--names`                                       | `theme::list`                            | `theme.*`                         |
+| `theme::apply`              | Turn a theme on and install it                                   | `--no-sync`                                     | `theme::apply nord`                      | `theme.*`                         |
+| `theme::current`            | Name of the active theme                                         |                                                 | `theme::current`                         | `theme.*`                         |
+| `theme::reset`              | Back to your own colorscheme                                     |                                                 | `theme::reset`                           | `theme.*`                         |
+| `theme::fzf`                | Pick a theme with a preview                                      | `--no-sync`                                     | `theme::fzf`                             | `theme.*`                         |
+| `lang::list`                | Language presets with state and missing executables              | `--enabled`                                     | `lang::list`                             | `lang.*`                          |
+| `lang::enable`              | Enable languages or the recommended bundle                       | `--recommended --install-tools --sync -y`       | `lang::enable python go`                 | `lang.<name>`, `lang.recommended` |
+| `lang::disable`             | Disable languages                                                | `--all --cascade`                               | `lang::disable java`                     | `lang.<name>`                     |
+| `lang::status`              | Enabled languages and missing runtimes (exit 3)                  |                                                 | `lang::status`                           | `lang.*`                          |
+| `lang::install_tools`       | Headless Mason install for the enabled languages                 | `--timeout [languages]`                         | `lang::install_tools go`                 | `lang.*`                          |
+| `lang::fzf`                 | Language picker with toolchain preview                           | `--sync`                                        | `lang::fzf`                              | `lang.*`                          |
+| `search::list`              | Search and replace presets                                       | `--enabled`                                     | `search::list`                           | `search.*`                        |
+| `search::apply`             | Enable presets (exclusive pairs replace each other)              | `--sync -y`                                     | `search::apply telescope flash`          | `search.<name>`                   |
+| `search::remove`            | Disable presets                                                  | `all`                                           | `search::remove flash`                   | `search.<name>`                   |
+| `search::deps`              | Check ripgrep and fd (exit 3)                                    |                                                 | `search::deps`                           | `search.*`                        |
+| `search::fzf`               | Search preset picker                                             | `--sync`                                        | `search::fzf`                            | `search.*`                        |
+| `keymap::list`              | Keys of the enabled features and their owners                    | `--feature PREFIX`                              | `keymap::list --feature ai`              | any                               |
+| `keymap::conflicts`         | Report keys claimed twice (exit 7)                               | `-q`                                            | `keymap::conflicts`                      | any                               |
+| `ai::list`                  | AI features with state                                           |                                                 | `ai::list`                               | `ai.*`                            |
+| `ai::enable`                | Enable Claude and/or OpenCode (turns the master on)              | `claude opencode all --sync -y`                 | `ai::enable claude`                      | `ai.claude`, `ai.opencode`        |
+| `ai::disable`               | Disable providers (master untouched)                             | `all`                                           | `ai::disable opencode`                   | `ai.claude`, `ai.opencode`        |
+| `ai::switch`                | Master switch                                                    | `on\|off`                                       | `ai::switch off`                         | `ai.enabled`                      |
+| `ai::set`                   | Provider, model, key variable name                               | `--model --provider --env`                      | `ai::set claude --model sonnet`          | `ai.*`                            |
+| `ai::status`                | Master, programs, credential source, model                       |                                                 | `ai::status`                             | `ai.*`                            |
+| `ai::test`                  | `--version`, credential, keymaps (exit 0, 1 or 3)                | `[claude\|opencode]`                            | `ai::test claude`                        | `ai.*`                            |
+| `ai::key`                   | Store an API key in the key store (never printed)                | `--stdin`                                       | `ai::key claude`                         | `ai.*`                            |
+| `ai::fzf`                   | AI feature picker                                                | `--sync`                                        | `ai::fzf`                                | `ai.*`                            |
+| `ai::skills`                | Install the security-audit skill (wraps `skill::audit::install`) | `--tool`                                        | `ai::skills --tool claude`               | -                                 |
+| `backup::create`            | Timestamped archive                                              | `--what --keep --include-secrets --all`         | `backup::create --keep 5`                | -                                 |
+| `backup::list`              | List archives                                                    | `--fzf`                                         | `backup::list --fzf`                     | -                                 |
+| `backup::restore`           | Restore after a safety backup                                    | `--pick --force --what --sync`                  | `backup::restore --pick`                 | -                                 |
+| `backup::export`            | Portable archive for another machine                             | `--simple --no-git --include-secrets`           | `backup::export work w.tar.gz`           | -                                 |
+| `backup::import`            | Recreate a profile from an archive                               | `--profile --force --no-sync`                   | `backup::import w.tar.gz`                | -                                 |
+| `backup::prune`             | Delete the oldest archives                                       | `--keep --all`                                  | `backup::prune --keep 5`                 | -                                 |
+| `uninstall::binary`         | Remove the toolkit's `nvim` link                                 | `--purge`                                       | `uninstall::binary -y`                   | -                                 |
+| `uninstall::profile`        | Delete a profile                                                 | `--no-backup`                                   | `uninstall::profile old`                 | -                                 |
+| `uninstall::clean`          | Remove cache and state                                           | `--what --all`                                  | `uninstall::clean --all`                 | -                                 |
+
+### Environment
+
+| Function                              | What it does                                                                                                                                                                                  |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `env::check [--missing] [--optional]` | Report required tools (`git`, `curl`, a C compiler, `make`, `rg`, `fd`, `node`, `python3`, a clipboard tool) and optional ones (`lazygit`, `fzf`); exit 3 when something required is missing. |
+| `env::install [--optional]`           | Install the missing ones with the detected package manager.                                                                                                                                   |
+| `env::font`                           | Warn when no Nerd Font is installed (icons need one).                                                                                                                                         |
+
+### Install and versions
+
+| Function                                                                                                                         | What it does                                                                                                                                                                                                                                                                                                           |
+| -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `install [stable\|nightly\|vX.Y.Z] [--channel] [--version] [--method auto\|tarball\|package] [--prefix] [--no-verify] [--force]` | Download the release tarball, verify its SHA-256, unpack it next to the others and switch `current` with one rename. The new binary must run (`--version`) or the old link is restored. Already-active targets are a no-op. A package manager is the fallback for `stable` only; a checksum mismatch never falls back. |
+| `upgrade [version]`                                                                                                              | `install` that only acts when something newer exists (nightly is compared by checksum).                                                                                                                                                                                                                                |
+| `rollback`                                                                                                                       | Return to the version active before the last install, upgrade or rollback.                                                                                                                                                                                                                                             |
+| `versions [--remote]`                                                                                                            | List unpacked versions, marking the active and previous ones; `--remote` lists release tags.                                                                                                                                                                                                                           |
+
+Layout: `<prefix>/share/shell-nvim/versions/<tag>`, a `current` symlink, a `previous` file and `<prefix>/bin/nvim` linking to `current/bin/nvim`. Downgrading is `install v0.10.4`. The minimum supported version for the starter config is 0.11.0.
+
+### Profiles
+
+| Function                                                      | What it does                                                                                                                                                           |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `profile::create <name> [--preset] [--force]`                 | Create the profile directory, optionally with a starter config. An existing profile is refused; `--force` archives it first.                                           |
+| `profile::list [--names]` / `profile::current [--appname]`    | Show profiles / the active one.                                                                                                                                        |
+| `profile::switch <name>`                                      | Make a profile active and export `NVIM_APPNAME` in this shell.                                                                                                         |
+| `profile::clone <url> [name] [--branch B] [--full] [--force]` | Clone a config repository (a branch or tag with `--branch`; shallow unless `--full`). Only `https`, `ssh`, `git@host:path`, `file://` and absolute paths are accepted. |
+| `profile::rename <old> <new> [--force]`                       | Move config, data, state and cache together; undone if a step fails.                                                                                                   |
+| `profile::delete <name> [--no-backup]`                        | Remove all four directories after archiving the config.                                                                                                                |
+| `profile::alias [--print]`                                    | Generate an aliases file; your shell profile is never edited.                                                                                                          |
+
+### Starter config
+
+`scaffold [--profile P | --dir D] [--preset minimal|standard|full] [--picker telescope|fzf-lua] [--with G] [--without G] [--list] [--status]` writes a modular Lua config built on lazy.nvim with a lockfile (`init.lua`, `lua/core`, `lua/config`, `lua/plugins`, `lua/user`). It creates only files that are missing and records a checksum manifest, so `--status` can tell which generated files you have edited. Put your own overrides in `lua/user/init.lua`.
+
+### Tools (Mason)
+
+| Function                                                      | What it does                                                                                                                                     |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tools::list [--lang L] [--no-file] [--langs]`                | Show the packages that would be installed: the language presets plus the profile's `mason-tools.txt`.                                            |
+| `tools::add <package>...`                                     | Append packages to `mason-tools.txt` (names are validated).                                                                                      |
+| `tools::sync [--lang L] [--only P] [--no-file] [--timeout S]` | Install them in a headless Neovim. Presets: `lua shell python go js rust java c web yaml docker markdown` (see `tools::list --langs`), or `all`. |
+
+### Plugins (lazy.nvim)
+
+| Function                                                                                     | What it does                                                                                           |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `plugin::sync` / `plugin::update`                                                            | Install and clean / update to the latest; the lockfile is snapshotted first (`--no-snapshot` to skip). |
+| `plugin::restore`                                                                            | Install exactly what the lockfile pins.                                                                |
+| `plugin::clean` / `plugin::list`                                                             | Remove unused plugins / list installed ones with their commits.                                        |
+| `plugin::snapshot [--label L]`, `snapshot::list`, `snapshot::restore [id\|latest] [--apply]` | Save, list and put back lockfile snapshots.                                                            |
+
+### Health
+
+| Function                                                                          | What it does                                                                                                                  |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `health::check [--strict] [--out FILE]`                                           | Run `:checkhealth` headlessly and summarise errors and warnings (exit 1 on errors; warnings too with `--strict`).             |
+| `health::startup [--runs N] [--threshold MS] [--tolerance PCT] [--save-baseline]` | Median startup time over N runs; fails above the threshold or when slower than the saved baseline by more than the tolerance. |
+| `info [--short]`                                                                  | Versions, paths, profiles, plugin and package counts.                                                                         |
+
+### Backup
+
+| Function                                                                                                                    | What it does                                                                                         |
+| --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `backup::create [--profile P \| --all] [--what config,managed,data,state,cache] [--keep N] [--include-secrets] [--out DIR]` | Timestamped archive per profile; `--keep` prunes the older ones afterwards.                          |
+| `backup::list [--profile P] [--fzf]`                                                                                        | List archives; `--fzf` picks one (preview: manifest and contents) and prints its path.               |
+| `backup::restore [--pick] [--profile NAME] [--what PARTS] [--force] [--sync] [archive]`                                     | Restore after a safety backup of the current state; rolls back on failure.                           |
+| `backup::export [profile] [file] [--simple] [--no-git] [--include-secrets] [--force]`                                       | Portable archive of config + managed files (`--simple`: config only).                                |
+| `backup::import [--profile NAME] [--force] [--no-sync] <archive>`                                                           | Restore config and managed files, then `plugin::restore` from the lockfile when Neovim is installed. |
+| `backup::prune --keep N [--profile P \| --all]`                                                                             | Delete the oldest archives.                                                                          |
+
+### Features
+
+| Function                    | What it does                                                             | Flags                                    |
+| --------------------------- | ------------------------------------------------------------------------ | ---------------------------------------- |
+| `feature::enable <key>...`  | Turn features on; offers to enable what they need.                       | `--profile -n -y --sync`                 |
+| `feature::disable <key>...` | Turn features off; warns about dependents.                               | `--cascade` plus the above               |
+| `feature::toggle <key>...`  | Flip features.                                                           | same                                     |
+| `feature::status`           | Table of feature, group, state and description.                          | `--profile --group --format table\|keys` |
+| `feature::list`             | The registered features with default, requirements and plugins.          | `--group --keys`                         |
+| `feature::sync`             | Regenerate the managed Lua layer from the flags.                         | `--profile -n --plugins`                 |
+| `feature::fzf`              | Multi-select picker (Tab marks, Enter flips) with a description preview. | `--profile --group -n -y --sync`         |
+
+### Themes
+
+| Function              | What it does                                                                  | Flags                    |
+| --------------------- | ----------------------------------------------------------------------------- | ------------------------ |
+| `theme::list`         | Themes with a description; the active one is marked.                          | `--profile --names`      |
+| `theme::apply <name>` | Turn the theme on (others off), write the managed config, install the plugin. | `--profile -n --no-sync` |
+| `theme::current`      | Name of the active theme, or `none`.                                          | `--profile`              |
+| `theme::reset`        | Turn the managed theme off.                                                   | `--profile -n`           |
+| `theme::fzf`          | Pick with a preview and apply.                                                | `--profile -n --no-sync` |
+
+### Control panel
+
+`manage [--list | --run <id> [args...]] [-n] [--profile P]`: see [The control panel](#the-control-panel).
+
+### Uninstall
+
+| Function                                                            | What it does                                                                                                                                                                  |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `uninstall::binary [--purge] [--prefix]`                            | Remove the `nvim` link and the `current`/`previous` pointers; `--purge` also deletes the unpacked versions. A `nvim` that is not a symlink into the toolkit is never touched. |
+| `uninstall::profile <name>`                                         | Same as `profile::delete`.                                                                                                                                                    |
+| `uninstall::clean [--profile P \| --all] [--what cache,state,data]` | Remove disposable files (cache and state by default). The config is never removed here.                                                                                       |
+
+### Orchestrator
+
+`setup [--channel C | --version V] [--profile P] [--preset minimal|standard|full] [--lang L] [--activate] [--skip STEPS]`: see [Getting started](#getting-started).
+
+## Feature flag reference
+
+| Key                                                                                                                | Group  | Default | Needs             | Controls                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------ | ------ | ------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `editor.treesitter`                                                                                                | editor | on\*    |                   | nvim-treesitter                                                                                                                |
+| `editor.picker`                                                                                                    | editor | on      |                   | telescope (and its fzf extension) or fzf-lua                                                                                   |
+| `editor.whichkey`                                                                                                  | editor | on\*    |                   | which-key                                                                                                                      |
+| `ui.statusline`                                                                                                    | ui     | on\*    |                   | lualine                                                                                                                        |
+| `lsp.core`                                                                                                         | lsp    | on\*    |                   | nvim-lspconfig, mason-lspconfig                                                                                                |
+| `lsp.completion`                                                                                                   | lsp    | on\*    | `lsp.core`        | blink.cmp and friendly-snippets                                                                                                |
+| `tools.git`                                                                                                        | tools  | on\*    |                   | gitsigns, lazygit                                                                                                              |
+| `tools.format`                                                                                                     | tools  | on\*    |                   | conform.nvim                                                                                                                   |
+| `tools.lint`                                                                                                       | tools  | on\*    |                   | nvim-lint                                                                                                                      |
+| `debug.dap`                                                                                                        | debug  | off\*   |                   | nvim-dap, dap-ui, nvim-nio, mason-nvim-dap                                                                                     |
+| `theme.dracula` `theme.monokai` `theme.tokyonight` `theme.catppuccin` `theme.gruvbox` `theme.onedark` `theme.nord` | theme  | off     |                   | the theme's plugin and colorscheme (one at a time)                                                                             |
+| `theme.statusline_follow`                                                                                          | theme  | off     | `ui.statusline`   | lualine `theme = "auto"`                                                                                                       |
+| `lang.python` `lang.go` `lang.java` `lang.css` `lang.html` `lang.javascript` `lang.bash` `lang.c`                  | lang   | off     | `lsp.core`        | the language's parsers, formatter, linter, debug adapter, filetype options and run key (Mason tools via `lang::install_tools`) |
+| `lang.react`                                                                                                       | lang   | off     | `lang.javascript` | JSX/TSX parsing, formatter, linter, organize imports                                                                           |
+| `lang.recommended`                                                                                                 | lang   | off     | every language    | the bundle: enabling it enables all of them                                                                                    |
+| `search.telescope` `search.fzflua`                                                                                 | search | off     | `editor.picker`   | extra `<leader>s*` search keys on Telescope or fzf-lua (one at a time)                                                         |
+| `search.grugfar` `search.spectre`                                                                                  | search | off     |                   | project-wide search and replace (one at a time)                                                                                |
+| `search.flash`                                                                                                     | search | off     |                   | flash.nvim: `s`, `S`                                                                                                           |
+| `search.quickfix`                                                                                                  | search | off     |                   | nvim-bqf and quickfix/location-list keys                                                                                       |
+| `ai.enabled`                                                                                                       | ai     | off     |                   | the AI master switch: no AI keymap or helper exists while it is off                                                            |
+| `ai.claude`                                                                                                        | ai     | off     | `ai.enabled`      | Claude Code terminal split and `<leader>ac*` keys                                                                              |
+| `ai.opencode`                                                                                                      | ai     | off     | `ai.enabled`      | OpenCode terminal split and `<leader>ao*` keys                                                                                 |
+
+\* While a profile has no explicit setting, the feature is on when its starter-config file exists (`lua/plugins/<name>.lua`) and off when it does not.
+
+Disabling a feature disables its plugins in lazy.nvim. Plugins that your own specs or `lua/plugins/mason.lua` also need are not listed under a feature, so they stay available.
+
+## Extending the toolkit
+
+Features, menu entries and backup contents are declared in registry files: INI-like data that is read, never sourced. The shipped ones are in `src/data/nvim/registry/`; yours go in `~/.shell-config/nvim/registry.d/*.conf` (a later file wins for the same id). Invalid sections are skipped and reported by `shell::nvim::feature::list`.
+
+```ini
+[feature search.grep]            # group.name; letters, digits . _ -
+group     = search
+desc      = Project-wide search and replace
+default   = off
+requires  = editor.picker
+plugin    = nvim-pack/nvim-spectre   # repeatable
+spec      = specs/spectre.lua        # optional file: return { "owner/repo", ... } (a lazy.nvim spec), injected when on
+need      = rg                       # optional, repeatable: executables it needs; `fd|fdfind` accepts either (reported, never fatal)
+hint      = install ripgrep          # optional: how to get a missing one
+key       = n <leader>sR Replace in project   # optional, repeatable: <modes> <lhs> <description>, used by keymap::conflicts
+
+[menu 80-search/open]            # id sorts the menu; the part before / is the group
+group = Search and Replace
+label = Open search
+desc  = Search and replace across the project
+run   = shell::nvim::search::open   # must be a shell::nvim:: function; never run through eval
+ask   = Pattern                     # or: pick = shell::nvim::something --names
+
+[backup search/history]          # included in backups
+path   = nvim/search-history
+secret = no
+```
+
+A feature is in effect only while everything it `requires` is on (this is how the AI master switch works). A registered feature shows up in `feature::status`, the feature picker, the generated Lua and (through `[backup ...]`) in backups, with no change to the core.
+
+## Keymap cheat sheet
+
+`<leader>` is Space. `shell::nvim::keymap::list` prints the keys of the features you have on, and which feature owns each.
+
+| Keys                                                     | Action                                                           | Owner                                |
+| -------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------ |
+| `<Esc>`                                                  | clear search highlight                                           | core                                 |
+| `<leader>w` `<leader>q`                                  | save, quit window                                                | core                                 |
+| `<C-h/j/k/l>`                                            | move between windows                                             | core                                 |
+| `<S-h>` `<S-l>` `<leader>bd`                             | previous and next buffer, delete buffer                          | core                                 |
+| `J` `K` `<` `>` (visual)                                 | move selection, keep it when indenting                           | core                                 |
+| `[d` `]d` `<leader>e`                                    | previous and next diagnostic, line diagnostics                   | core                                 |
+| `gd` `gD` `gr` `gi` `K`                                  | definition, declaration, references, implementation, hover       | `lsp.core`                           |
+| `<leader>rn` `<leader>ca` `<leader>ih`                   | rename, code action, inlay hints                                 | `lsp.core`                           |
+| `<leader>cf`                                             | format buffer                                                    | `tools.format`                       |
+| `<leader>ff` `fg` `fb` `fh` `fr` `fd`                    | files, grep, buffers, help, recent, diagnostics                  | `editor.picker`                      |
+| `]h` `[h` `<leader>gs` `gr` `gp` `gb` `gg`               | git hunks, stage, reset, preview, blame, lazygit                 | `tools.git`                          |
+| `<F5>` `<F10>` `<F11>` `<F12>` `<leader>db` `<leader>du` | debug: continue, over, into, out, breakpoint, UI                 | `debug.dap`                          |
+| `<leader>sg` `sf` `s/` `sk` `s.`                         | search: word, files, in buffer, keymaps, resume                  | `search.telescope` / `search.fzflua` |
+| `<leader>sR` `<leader>sW`                                | replace in project, replace word                                 | `search.grugfar` / `search.spectre`  |
+| `s` `S` `<C-s>` (search)                                 | flash jump, tree-sitter select, toggle in `/`                    | `search.flash`                       |
+| `<leader>xq` `xl` `xd` `]q` `[q`                         | quickfix, location list, diagnostics to quickfix, next, previous | `search.quickfix`                    |
+| `<leader>lp` `lg` `lj` `lb`                              | run the file: Python, Go (tests), Node, Bash                     | `lang.*`                             |
+| `<leader>lv` `lo` `lc`                                   | organize imports (Java, React), switch source/header (C)         | `lang.*`                             |
+| `<leader>acc` `aca` `ace` `acr` `acd`                    | Claude: toggle, ask, explain, refactor, edit                     | `ai.claude`                          |
+| `<leader>aoc` `aoa` `aoe` `aor` `aod`                    | OpenCode: toggle, ask, explain, refactor, edit                   | `ai.opencode`                        |
+
+Completion (blink.cmp, default preset): `<C-space>` open, `<C-n>`/`<C-p>` move, `<C-y>` accept, `<C-e>` close. In the AI terminal split, `<C-\><C-n>` returns to Normal mode.
+
+## Troubleshooting
+
+| Symptom                                       | Cause and fix                                                                                                                                |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lang.go needs go cc on this machine`         | The runtime is not installed. Install it (the message has a hint), then `shell::nvim::lang::install_tools`. `lang::status` re-checks.        |
+| A language has no completion or diagnostics   | The server is a Mason package: run `shell::nvim::lang::install_tools`, then restart Neovim. Check `lsp.core` is on (`feature::status`).      |
+| Formatting does nothing                       | The formatter is not installed yet (`lang::install_tools`), or `tools.format` is off.                                                        |
+| `Keymap conflicts (mode, key, owners)`        | Two enabled features map the same key. Turn one off (`feature::disable`) or remap one in `lua/user/init.lua`.                                |
+| `search.grugfar needs rg`                     | Install ripgrep (`shell::nvim::search::deps` shows the command). fd is optional but faster.                                                  |
+| Choosing a search preset switched another off | Pickers (telescope, fzflua) and replace tools (grugfar, spectre) are exclusive pairs by design.                                              |
+| AI keys do nothing                            | The master switch is off (`ai::status`: "on (master off)"), the provider is not enabled, or Neovim was not restarted. `ai::test` says which. |
+| `program 'claude' not found on PATH`          | Install the tool, or run Neovim from a shell whose PATH has it.                                                                              |
+| `no credential`                               | Export the variable, run `shell::nvim::ai::key <provider>`, or sign in with the tool. Check `ai::status` for the source.                     |
+| `<file> is not a generated file: left alone`  | A file named like a generated one has no `GENERATED` header, so it is yours. Move it, then `feature::sync`.                                  |
+| Changes do not show                           | Features apply at the next Neovim start; `--sync` also installs the plugins now.                                                             |
+| Restore says the profile exists               | Add `--force`; the current state is archived first.                                                                                          |
+| Secrets missing after a restore               | By design: backups exclude them. Set the variables again, or `shell::nvim::ai::key`.                                                         |
+| fzf menu does not open                        | fzf is missing: `manage` offers to install it and otherwise prints the entries and how to run them.                                          |
+
+## Settings
+
+Set before sourcing the library, or in your environment. All have defaults.
+
+| Variable                                                   | Default                       | Meaning                                                       |
+| ---------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------- |
+| `SHELL_NVIM_PREFIX`                                        | `~/.local`                    | Install prefix; `bin/` and `share/shell-nvim/` live under it. |
+| `SHELL_NVIM_HOME` / `SHELL_NVIM_BIN_DIR`                   | under the prefix              | Override the two locations separately.                        |
+| `SHELL_NVIM_CHANNEL`                                       | `stable`                      | Default channel for `install` and `upgrade`.                  |
+| `SHELL_NVIM_MIN_VERSION`                                   | `0.11.0`                      | Oldest version the starter config supports.                   |
+| `SHELL_NVIM_STATE_DIR`                                     | `~/.shell-config/nvim`        | Active profile, aliases file, startup baselines, snapshots.   |
+| `SHELL_NVIM_BACKUP_DIR`                                    | `~/.shell-config/backup/nvim` | Where archives go.                                            |
+| `SHELL_NVIM_DEFAULT_PROFILE` / `SHELL_NVIM_APPNAME_PREFIX` | `default` / `nvim-`           | Profile naming.                                               |
+| `SHELL_NVIM_PRESET` / `SHELL_NVIM_PICKER`                  | `standard` / `telescope`      | Scaffold defaults.                                            |
+| `SHELL_NVIM_TOOLS_LANGS`                                   | `lua shell`                   | Default Mason language presets.                               |
+| `SHELL_NVIM_STARTUP_RUNS` / `SHELL_NVIM_STARTUP_TOLERANCE` | `5` / `20`                    | Startup measurement defaults.                                 |
+| `SHELL_NVIM_HEADLESS_TIMEOUT` / `SHELL_NVIM_TOOLS_TIMEOUT` | `600` / `900`                 | Seconds a headless Neovim may run.                            |
+| `SHELL_NVIM_ASSUME_YES=1`                                  | unset                         | Treat every confirmation as yes (for scripts).                |
+| `SHELL_NVIM_QUIET=1`                                       | unset                         | Same as `-q` everywhere.                                      |
+
+XDG variables (`XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`, `XDG_CACHE_HOME`) are honoured when Neovim's directories are located.
+
+## Notes and limits
+
+- Checksums come from the GitHub release's published `digest` (the old `shasum.txt` asset is gone); a release without one is refused unless you pass `--no-verify`.
+- The `current` symlink is switched with `ln -sfn`, which is not perfectly atomic; the post-switch `--version` check and rollback cover the gap.
+- The starter config pins nvim-treesitter to its `master` branch, which matches the lockfile it ships with.
+- The function reference under `docs/api/` is generated with `make docs` (needs `shdoc`).

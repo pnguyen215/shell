@@ -1,0 +1,4 @@
+-- Your layer: loaded last, never regenerated. Put overrides here, for example
+--   vim.opt.shiftwidth = 4
+--   vim.lsp.config("lua_ls", { settings = { Lua = { diagnostics = { globals = { "vim" } } } } })
+-- Extra plugins go in lua/plugins/<anything>.lua (lazy.nvim imports every file there).
