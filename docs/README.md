@@ -15,7 +15,7 @@
 - [git-isolate.md](features/git-isolate.md) — take a commit, files or lines of another branch into a new branch in an isolated worktree
 - [homebrew.md](features/homebrew.md) — `shell::brew::*`
 - [markdown.md](features/markdown.md) — `shell::markdown::*`: Markdown, Telegram MarkdownV2 and plain-text builder
-- [nvim.md](features/nvim.md) — `shell::nvim::*`: install and manage Neovim: versions with rollback, profiles (`NVIM_APPNAME`), starter Lua config, Mason tools, plugins, health checks, backups, uninstall and a one-command `setup`
+- [nvim.md](features/nvim.md) — `shell::nvim::*`: install and manage Neovim: versions with rollback, profiles (`NVIM_APPNAME`), starter Lua config, feature toggles, themes, an fzf control panel, Mason tools, plugins, health checks, backups with migration to a new laptop, uninstall and a one-command `setup`
 - [nvm.md](features/nvm.md) — `shell::nvm::*`
 - [security.md](features/security.md) — `shell::security::*`: host inventory, threat hunting (processes, network, connections); evidence-based findings in text, JSON, Markdown and CSV
 - [skill-audit.md](features/skill-audit.md) — `shell::skill::audit::*`: Cloudflare's security-audit skill for Claude Code and OpenCode

@@ -22,6 +22,76 @@ NVIM_APPNAME=nvim-work nvim
 
 Put the PATH line in your shell profile once: `export PATH="$HOME/.local/bin:$PATH"` (`install` tells you when it is missing).
 
+## Recommended order of use
+
+1. `shell::nvim::setup` (or the individual steps in [Getting started](#getting-started)): Neovim, a profile, plugins.
+2. `shell::nvim::feature::status`: see what is on. Turn off what you do not use (`feature::disable tools.lint`), or open the picker with `shell::nvim::feature::fzf` (alias `snvf`).
+3. `shell::nvim::theme::fzf`: pick a colour scheme; it is installed and applied for you.
+4. `shell::nvim::backup::create --keep 5`: take a first backup (add it to a cron job or run it before big changes).
+5. `shell::nvim::manage` (alias `snvim`): from now on, one menu for everything above and the rest of this guide.
+6. `shell::nvim::health::check`: when something looks wrong.
+
+## The control panel
+
+`shell::nvim::manage` opens an fzf menu: first the groups (Install and Upgrade, Profiles, Themes, Feature Toggles, Backup and Restore, Health and Diagnostics, Uninstall and Cleanup), then the entries of the group you pick. Every row has a one-sentence description, the preview pane explains what Enter will run, and the header shows the profile, the active theme, how many features are on and when the last backup was made. Esc steps back, then leaves. The menu only calls the functions documented below.
+
+Without the menu: `shell::nvim::manage --list` prints every entry; `shell::nvim::manage --run 20-profiles/switch work` runs one (extra arguments go to its function); `-n` prints the command instead of running it. If fzf is missing, `manage` offers to install it and otherwise prints the entries and how to run them.
+
+## Feature toggles
+
+A feature is a named switch for one part of the config: `lsp.completion`, `tools.git`, `theme.dracula`, ... State is one file per profile, `~/.shell-config/nvim/profiles/<profile>/features.conf`:
+
+```
+# Neovim feature flags. One key per line: <feature>=on|off.
+tools.lint=off
+theme.dracula=on
+```
+
+You can edit it by hand (comments and unknown keys are kept) and run `shell::nvim::feature::sync`, or use the functions. From it the toolkit generates a managed Lua layer in the profile's config: `lua/shell_managed/init.lua` (the flags, and `require("shell_managed").on("tools.git")` for your own specs) and `lua/plugins/zz_managed.lua`, which switches the plugins of disabled features off with lazy.nvim's `enabled = false`, adds the specs of enabled features (themes) and applies the theme. Both start with a `GENERATED` header and are rewritten atomically; a file of that name without the header is yours and is never touched. Your own files are never edited.
+
+```bash
+shell::nvim::feature::status                       # FEATURE  GROUP  STATE  DESCRIPTION
+shell::nvim::feature::disable tools.lint
+shell::nvim::feature::enable lsp.completion        # offers to enable lsp.core if it is off
+shell::nvim::feature::disable lsp.core --cascade   # also disables what depends on it
+shell::nvim::feature::toggle ui.statusline --sync  # and run the headless plugin sync now
+```
+
+Changes take effect at the next Neovim start. `--sync` also installs the plugins of newly enabled features and removes the unused ones. Enabling a feature that needs others (`requires`) lists them and asks; disabling one that enabled features depend on warns and asks (`--cascade` disables those too). Features that exclude each other (themes) switch the other one off. Until a profile has an explicit setting, a feature is on when its starter-config file exists (for example `lua/plugins/dap.lua` for `debug.dap`) and otherwise follows the registry default, so profiles made before this feature keep what they have.
+
+## Themes
+
+```bash
+shell::nvim::theme::list
+shell::nvim::theme::fzf            # description and plugin in the preview; Enter applies
+shell::nvim::theme::apply dracula  # install the plugin (headless sync) and apply
+shell::nvim::theme::current
+shell::nvim::theme::reset          # back to your config's own colorscheme
+```
+
+Presets: `dracula`, `monokai` (the Sublime Text look), `tokyonight`, `catppuccin`, `gruvbox`, `onedark`, `nord`. A theme is the feature `theme.<name>`, so the choice is kept in `features.conf` and travels in backups. The colorscheme is applied once every plugin has loaded (`User LazyDone`), so it wins over the colorscheme of the starter config. `theme.statusline_follow` (off by default) forces lualine to `theme = "auto"` so the statusline follows the theme even if you set one by hand.
+
+## Migrating to a new laptop
+
+On the old machine:
+
+```bash
+shell::nvim::backup::export work work-setup.tar.gz     # config, lockfile, feature flags, theme, profile definition; no secrets
+```
+
+Copy the file over, then on the new machine:
+
+```bash
+# 1. the library, then Neovim itself
+shell::nvim::install
+# 2. recreate the profile and reinstall the plugins pinned in the lockfile
+shell::nvim::backup::import work-setup.tar.gz
+shell::nvim::profile::switch work
+shell::nvim::health::check
+```
+
+`import` checks the archive (safe paths only), warns when it came from another OS or architecture (compiled plugin parts are rebuilt by the plugin restore) and lists config files that still mention the old home directory. If the profile already exists, add `--force`: its current state is archived first. Use `--profile NAME` to import under another name, and `--no-sync` to skip the plugin install. Secrets are not exported; copy them yourself or export with `--include-secrets` over a channel you trust.
+
 ## Profiles
 
 A profile is a `NVIM_APPNAME`: its config, data, state and cache directories are separate. Profile `work` is app name `nvim-work`; `default` is plain `nvim`. A name is 1–64 characters of letters, digits, `.`, `_`, `-`.
@@ -39,16 +109,21 @@ The active profile is stored in `~/.shell-config/nvim/active`; a `NVIM_APPNAME` 
 ## Backups
 
 ```bash
-shell::nvim::backup::create --profile work             # config + data + state
-shell::nvim::backup::create --all --what config
-shell::nvim::backup::list --profile work
-shell::nvim::backup::restore --force ~/.shell-config/backup/nvim/nvim-work-20261204T101500Z.tar.gz
+shell::nvim::backup::create --profile work             # config + managed files
+shell::nvim::backup::create --all --what "config managed data" --keep 5
+shell::nvim::backup::list --fzf                        # browse: manifest and contents in the preview
+shell::nvim::backup::restore --pick                    # choose, confirm, restore (current state archived first)
 shell::nvim::backup::restore --profile copy backup.tar.gz     # restore under another name
-shell::nvim::backup::export work work-config.tar.gz --no-git  # portable, config only
-shell::nvim::backup::import --profile laptop work-config.tar.gz
+shell::nvim::backup::export work work-setup.tar.gz     # one portable archive for another machine
+shell::nvim::backup::import work-setup.tar.gz          # recreate it and reinstall the plugins from the lockfile
+shell::nvim::backup::prune --all --keep 5
 ```
 
-Archives are `.tar.gz` files in `~/.shell-config/backup/nvim` (directory mode 700, files 600). Restore and import treat the archive as untrusted: absolute paths, `..`, links pointing outside the tree and special files are refused. The new tree is unpacked next to its destination and swapped in with a rename; if any part fails, the previous profile is put back. After an import, run `shell::nvim::plugin::restore` to install the plugins pinned in the lockfile.
+An archive is a `.tar.gz` with a `manifest` and one inner tar per part: `config` (the Neovim config with its `lazy-lock.json`), `managed` (the files the toolkit keeps under `~/.shell-config`: feature flags, theme choice, profile definition, your registry drop-ins and lockfile snapshots) and, on request, `data` (installed plugins and Mason packages), `state` and `cache`. Plugins are left out by default because the lockfile reinstalls them. Files that look like secrets (`.env`, `*.pem`, `*.key`, names containing `secret`, `token` or `credential`, `auth.json`, `.netrc`, ssh keys) are left out unless you pass `--include-secrets`, which prints a warning.
+
+Archives live in `~/.shell-config/backup/nvim` (directory mode 700, files 600). Restore and import treat the archive as untrusted: absolute paths, `..`, links pointing outside the tree and special files are refused. Each part is unpacked next to its destination and swapped in with a rename; if any part fails, everything is put back. Replacing an existing profile needs `--force` (or a yes in `--pick`) and archives its current state first. An archive made on another OS or architecture asks before restoring, and config files that mention the old home directory are reported.
+
+The set of managed files is not hard-coded: it is the registry's `[backup ...]` entries (see [Extending](#extending-the-toolkit)).
 
 ## Function reference
 
@@ -114,7 +189,40 @@ Layout: `<prefix>/share/shell-nvim/versions/<tag>`, a `current` symlink, a `prev
 
 ### Backup
 
-`backup::create`, `backup::list`, `backup::restore`, `backup::export`, `backup::import`: see [Backups](#backups). `--what` picks parts (`config`, `data`, `state`, `cache`); `restore` and `import` accept `--profile`, `--force`, `--what`.
+| Function | What it does |
+| --- | --- |
+| `backup::create [--profile P \| --all] [--what config,managed,data,state,cache] [--keep N] [--include-secrets] [--out DIR]` | Timestamped archive per profile; `--keep` prunes the older ones afterwards. |
+| `backup::list [--profile P] [--fzf]` | List archives; `--fzf` picks one (preview: manifest and contents) and prints its path. |
+| `backup::restore [--pick] [--profile NAME] [--what PARTS] [--force] [--sync] [archive]` | Restore after a safety backup of the current state; rolls back on failure. |
+| `backup::export [profile] [file] [--simple] [--no-git] [--include-secrets] [--force]` | Portable archive of config + managed files (`--simple`: config only). |
+| `backup::import [--profile NAME] [--force] [--no-sync] <archive>` | Restore config and managed files, then `plugin::restore` from the lockfile when Neovim is installed. |
+| `backup::prune --keep N [--profile P \| --all]` | Delete the oldest archives. |
+
+### Features
+
+| Function | What it does | Flags |
+| --- | --- | --- |
+| `feature::enable <key>...` | Turn features on; offers to enable what they need. | `--profile -n -y --sync` |
+| `feature::disable <key>...` | Turn features off; warns about dependents. | `--cascade` plus the above |
+| `feature::toggle <key>...` | Flip features. | same |
+| `feature::status` | Table of feature, group, state and description. | `--profile --group --format table\|keys` |
+| `feature::list` | The registered features with default, requirements and plugins. | `--group --keys` |
+| `feature::sync` | Regenerate the managed Lua layer from the flags. | `--profile -n --plugins` |
+| `feature::fzf` | Multi-select picker (Tab marks, Enter flips) with a description preview. | `--profile --group -n -y --sync` |
+
+### Themes
+
+| Function | What it does | Flags |
+| --- | --- | --- |
+| `theme::list` | Themes with a description; the active one is marked. | `--profile --names` |
+| `theme::apply <name>` | Turn the theme on (others off), write the managed config, install the plugin. | `--profile -n --no-sync` |
+| `theme::current` | Name of the active theme, or `none`. | `--profile` |
+| `theme::reset` | Turn the managed theme off. | `--profile -n` |
+| `theme::fzf` | Pick with a preview and apply. | `--profile -n --no-sync` |
+
+### Control panel
+
+`manage [--list | --run <id> [args...]] [-n] [--profile P]`: see [The control panel](#the-control-panel).
 
 ### Uninstall
 
@@ -127,6 +235,54 @@ Layout: `<prefix>/share/shell-nvim/versions/<tag>`, a `current` symlink, a `prev
 ### Orchestrator
 
 `setup [--channel C | --version V] [--profile P] [--preset minimal|standard|full] [--lang L] [--activate] [--skip STEPS]`: see [Getting started](#getting-started).
+
+## Feature flag reference
+
+| Key | Group | Default | Needs | Controls |
+| --- | --- | --- | --- | --- |
+| `editor.treesitter` | editor | on* | | nvim-treesitter |
+| `editor.picker` | editor | on | | telescope (and its fzf extension) or fzf-lua |
+| `editor.whichkey` | editor | on* | | which-key |
+| `ui.statusline` | ui | on* | | lualine |
+| `lsp.core` | lsp | on* | | nvim-lspconfig, mason-lspconfig |
+| `lsp.completion` | lsp | on* | `lsp.core` | blink.cmp and friendly-snippets |
+| `tools.git` | tools | on* | | gitsigns, lazygit |
+| `tools.format` | tools | on* | | conform.nvim |
+| `tools.lint` | tools | on* | | nvim-lint |
+| `debug.dap` | debug | off* | | nvim-dap, dap-ui, nvim-nio, mason-nvim-dap |
+| `theme.dracula` `theme.monokai` `theme.tokyonight` `theme.catppuccin` `theme.gruvbox` `theme.onedark` `theme.nord` | theme | off | | the theme's plugin and colorscheme (one at a time) |
+| `theme.statusline_follow` | theme | off | `ui.statusline` | lualine `theme = "auto"` |
+
+\* While a profile has no explicit setting, the feature is on when its starter-config file exists (`lua/plugins/<name>.lua`) and off when it does not.
+
+Disabling a feature disables its plugins in lazy.nvim. Plugins that your own specs or `lua/plugins/mason.lua` also need are not listed under a feature, so they stay available.
+
+## Extending the toolkit
+
+Features, menu entries and backup contents are declared in registry files: INI-like data that is read, never sourced. The shipped ones are in `src/data/nvim/registry/`; yours go in `~/.shell-config/nvim/registry.d/*.conf` (a later file wins for the same id). Invalid sections are skipped and reported by `shell::nvim::feature::list`.
+
+```ini
+[feature search.grep]            # group.name; letters, digits . _ -
+group     = search
+desc      = Project-wide search and replace
+default   = off
+requires  = editor.picker
+plugin    = nvim-pack/nvim-spectre   # repeatable
+spec      = specs/spectre.lua        # optional lazy.nvim spec, injected when on
+
+[menu 80-search/open]            # id sorts the menu; the part before / is the group
+group = Search and Replace
+label = Open search
+desc  = Search and replace across the project
+run   = shell::nvim::search::open   # must be a shell::nvim:: function; never run through eval
+ask   = Pattern                     # or: pick = shell::nvim::something --names
+
+[backup search/history]          # included in backups
+path   = nvim/search-history
+secret = no
+```
+
+A registered feature shows up in `feature::status`, the feature picker, the generated Lua and (through `[backup ...]`) in backups, with no change to the core.
 
 ## Settings
 
