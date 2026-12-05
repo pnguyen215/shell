@@ -365,11 +365,12 @@ Fetches a specific remote branch, checks it out, and syncs local state to the
 remote tip. Detects uncommitted changes and unpushed local commits, then shows
 an fzf strategy picker only when the local state requires a decision.
 
-Step 1 — Switch to the target branch (skipped when already on it):
-git fetch origin <branch>:<branch> (blocked when already checked out — detected)
-git checkout <branch>
-Step 2 — Targeted fetch (guarantees refs/remotes/origin/<branch> exists):
-git fetch origin <branch>
+Step 1 — Targeted fetch (creates/updates refs/remotes/origin/<branch>; never touches
+the local branch, so it cannot be rejected as non-fast-forward when local and remote diverged):
+git fetch origin +refs/heads/<branch>:refs/remotes/origin/<branch>
+Step 2 — Switch to the target branch (skipped when already on it):
+git checkout <branch> (local branch exists)
+git checkout -b <branch> --track origin/<branch> (local branch missing)
 Step 3 — Sync all remotes and tags:
 git fetch --all --tags
 Step 4 — Detect local state and act:
