@@ -183,7 +183,7 @@ shell::net::port::kill 3000              # SIGTERM whatever is listening on :300
 shell::fs::browse ~/docs                 # pick a file with fzf, then act on it
 shell::zsh::install -n                   # wire the installed library into ~/.zshrc (dry run first); szm opens the zsh menu: history, kill, ssh host, bookmark, worktree (docs/features/zsh.md)
 shell::git::history::fzf --function Login src/auth/login.go   # how one function evolved, commit by commit (docs/features/git-history.md)
-shell::nvim::setup -n                    # install Neovim + a profile with a starter config, plugins and Mason tools; -n prints every step first (docs/features/nvim.md)
+shell::nvim::setup -n                    # install Neovim + a profile with a starter config, plugins and Mason tools; -n prints every step first (docs/features/nvim.md); then shell::nvim::lang::enable / search::apply / ai::enable, or the snvim menu
 ```
 
 - Every function supports `-h` / `--help`.

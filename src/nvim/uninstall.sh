@@ -109,6 +109,18 @@ shell::nvim::uninstall::binary() {
 #   shell::nvim::uninstall::profile experimental
 #
 shell::nvim::uninstall::profile() {
+	if [ "${1-}" = "-h" ] || [ "${1-}" = "--help" ]; then
+		shell::logger::reset_options
+		shell::logger::info "Delete a profile (config, data, state and cache) after archiving its config"
+		shell::logger::usage "shell::nvim::uninstall::profile [-n] [-y] [--no-backup] <name>"
+		shell::logger::option "-n, --dry-run" "Print the actions without executing them"
+		shell::logger::option "-y, --yes" "Do not ask for confirmation"
+		shell::logger::option "--no-backup" "Do not archive the config first"
+		shell::logger::option "-h, --help" "Display this help message"
+		shell::logger::note "Same as shell::nvim::profile::delete."
+		shell::logger::example "shell::nvim::uninstall::profile experimental"
+		return "$RETURN_SUCCESS"
+	fi
 	shell::nvim::profile::delete "$@"
 }
 
