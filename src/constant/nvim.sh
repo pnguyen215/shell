@@ -37,6 +37,28 @@ SHELL_NVIM_STARTUP_DIR="$SHELL_NVIM_STATE_DIR/startup"
 # Per-profile state: <profile>/features.conf (key=on|off) and the theme choice.
 : "${SHELL_NVIM_PROFILES_DIR:=$SHELL_NVIM_STATE_DIR/profiles}"
 
+# --- IDE mode ----------------------------------------------------------------
+# State of the IDE workspace lives under the toolkit state dir (and so in every backup): registered project roots,
+# the recent-projects list and one session folder per profile. The chosen preset of a profile is
+# <profiles>/<profile>/ide.conf.
+: "${SHELL_NVIM_IDE_DIR:=$SHELL_NVIM_STATE_DIR/ide}"
+SHELL_NVIM_IDE_PROJECTS_FILE="$SHELL_NVIM_IDE_DIR/projects.conf"
+SHELL_NVIM_IDE_RECENT_FILE="$SHELL_NVIM_IDE_DIR/recent"
+SHELL_NVIM_IDE_SESSION_DIR="$SHELL_NVIM_IDE_DIR/sessions"
+# Preset used until a profile chooses one: minimal | standard | full.
+: "${SHELL_NVIM_IDE_PRESET:=standard}"
+# Components of each IDE preset (registry feature keys). Applying a preset enables its members and switches the other
+# ide.* features off; ui.statusline and tools.git are shared with the starter config and are only ever switched on.
+SHELL_NVIM_IDE_PRESET_MINIMAL="ide.tree ui.statusline"
+SHELL_NVIM_IDE_PRESET_STANDARD="$SHELL_NVIM_IDE_PRESET_MINIMAL ide.terminal ide.buffers ide.sessions"
+SHELL_NVIM_IDE_PRESET_FULL="$SHELL_NVIM_IDE_PRESET_STANDARD ide.diagnostics ide.root tools.git"
+# Extra project roots, separated by colons (read only; `project::register` manages the generated list).
+: "${SHELL_NVIM_PROJECT_ROOTS:=}"
+# Recent projects kept.
+: "${SHELL_NVIM_IDE_RECENT_MAX:=20}"
+# Files and folders that mark a project root (project picker and root detection).
+: "${SHELL_NVIM_IDE_ROOT_MARKERS:=.git .hg package.json go.mod Cargo.toml pyproject.toml Makefile}"
+
 # --- Profiles ----------------------------------------------------------------
 : "${SHELL_NVIM_DEFAULT_PROFILE:=default}"
 : "${SHELL_NVIM_APPNAME_PREFIX:=nvim-}"

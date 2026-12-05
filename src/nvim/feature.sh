@@ -372,6 +372,7 @@ return {$lines$specs
 }" || rc=$?
 	[ "$rc" -eq 0 ] || [ "$rc" -eq "$RETURN_EXISTS" ] || return "$rc"
 	_shell::nvim::ai_lua_write "$profile" || return $?
+	_shell::nvim::ide_lua_write "$profile" || return $?
 	return 0
 }
 
