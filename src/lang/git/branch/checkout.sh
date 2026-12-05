@@ -6,11 +6,12 @@
 #   remote tip. Detects uncommitted changes and unpushed local commits, then shows
 #   an fzf strategy picker only when the local state requires a decision.
 #
-#   Step 1 — Switch to the target branch (skipped when already on it):
-#   git fetch origin <branch>:<branch>   (blocked when already checked out — detected)
-#   git checkout <branch>
-#   Step 2 — Targeted fetch (guarantees refs/remotes/origin/<branch> exists):
-#   git fetch origin <branch>
+#   Step 1 — Targeted fetch (creates/updates refs/remotes/origin/<branch>; never touches
+#   the local branch, so it cannot be rejected as non-fast-forward when local and remote diverged):
+#   git fetch origin +refs/heads/<branch>:refs/remotes/origin/<branch>
+#   Step 2 — Switch to the target branch (skipped when already on it):
+#   git checkout <branch>                           (local branch exists)
+#   git checkout -b <branch> --track origin/<branch> (local branch missing)
 #   Step 3 — Sync all remotes and tags:
 #   git fetch --all --tags
 #   Step 4 — Detect local state and act:
@@ -59,8 +60,8 @@ shell::git::branch::checkout() {
 	# ---------------------------------------------------------------------------
 	local remote_ref="origin/${branch}"
 
-	local cmd_fetch_refspec="git fetch origin \"${branch}\":\"${branch}\""
 	local cmd_checkout="git checkout \"${branch}\""
+	local cmd_checkout_new="git checkout -b \"${branch}\" --track \"${remote_ref}\""
 	# Explicit refspec — forces refs/remotes/origin/<branch> to update even when
 	# the remote has no default fetch refspec configured. Without this, a plain
 	# 'git fetch origin <branch>' only writes FETCH_HEAD, leaving origin/<branch>
@@ -73,9 +74,8 @@ shell::git::branch::checkout() {
 	local cmd_stash_pop="git stash pop"
 
 	if [ "$dry_run" = "true" ]; then
-		shell::logger::command_clip "$cmd_fetch_refspec"
-		shell::logger::command_clip "$cmd_checkout"
 		shell::logger::command_clip "$cmd_fetch_targeted"
+		shell::logger::command_clip "$cmd_checkout"
 		shell::logger::command_clip "$cmd_fetch_all"
 		shell::logger::command_clip "$cmd_reset"
 		shell::logger::command_clip "$cmd_stash && $cmd_reset && $cmd_stash_pop"
@@ -84,23 +84,10 @@ shell::git::branch::checkout() {
 		return $RETURN_SUCCESS
 	fi
 
-	# Step 1 — switch to target branch.
-	# git fetch origin <b>:<b> is refused when <b> is already checked out.
-	local current_branch
-	current_branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)
-
-	if [ "$current_branch" = "$branch" ]; then
-		shell::logger::info "Already on branch '${branch}' — skipping refspec fetch and checkout"
-	else
-		shell::logger::assert "$cmd_fetch_refspec" \
-			"Branch '${branch}' fetched from origin" "Branch fetch from origin aborted" || return $?
-		shell::logger::assert "$cmd_checkout" \
-			"Checked out branch '${branch}'" "Branch checkout aborted" || return $?
-	fi
-
-	# Step 2 — targeted fetch: guarantees refs/remotes/origin/<branch> is created/updated.
-	# A refspec fetch (origin <b>:<b>) only moves refs/heads/<b>; it never touches
-	# refs/remotes/origin/<b>, so git reset --hard origin/<b> would fail without this step.
+	# Step 1 — targeted fetch: guarantees refs/remotes/origin/<branch> is created/updated.
+	# Only the remote-tracking ref is written, so this works whether or not the local branch
+	# exists, is checked out, or has diverged from the remote (a 'fetch origin <b>:<b>' would be
+	# rejected as non-fast-forward in that last case). Divergence is resolved in Step 4.
 	shell::logger::assert "$cmd_fetch_targeted" \
 		"Remote tracking ref for '${branch}' updated" "Targeted fetch aborted" || return $?
 
@@ -112,6 +99,19 @@ shell::git::branch::checkout() {
 	if ! git rev-parse --verify --quiet "refs/remotes/${remote_ref}" >/dev/null; then
 		shell::logger::error "Remote tracking ref 'refs/remotes/${remote_ref}' is missing after fetch — cannot continue"
 		return $RETURN_FAILURE
+	fi
+
+	# Step 2 — switch to the target branch (nothing to do when already on it).
+	local current_branch
+	current_branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)
+	if [ "$current_branch" = "$branch" ]; then
+		shell::logger::info "Already on branch '${branch}' — skipping checkout"
+	elif git show-ref --verify --quiet "refs/heads/${branch}"; then
+		shell::logger::assert "$cmd_checkout" \
+			"Checked out branch '${branch}'" "Branch checkout aborted" || return $?
+	else
+		shell::logger::assert "$cmd_checkout_new" \
+			"Created and checked out '${branch}' tracking ${remote_ref}" "Branch checkout aborted" || return $?
 	fi
 
 	# Step 3 — sync all remotes and tags.
