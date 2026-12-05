@@ -16,7 +16,8 @@
 
 # @internal
 # @description Parse one registry file into tab separated records (see the layout below). Invalid ids are skipped.
-#   feature: kind id group desc default requires exclusive plugins spec detect colorscheme dir
+#   feature: kind id group desc default requires exclusive plugins spec detect colorscheme dir keys needs hint
+#            (keys: `mode lhs description` entries joined by `;`; needs: executables joined by `,`)
 #   menu:    kind id group label desc run args ask pick dir
 #   backup:  kind id path secret dir
 # @arg $1 string The file.
@@ -30,7 +31,7 @@ _shell::nvim::registry_file() {
 	awk -v dir="$2" '
 	function emit(   out) {
 		if (kind == "") return
-		if (kind == "feature") out = "feature\t" id "\t" f["group"] "\t" f["desc"] "\t" f["default"] "\t" f["requires"] "\t" f["exclusive"] "\t" f["plugin"] "\t" f["spec"] "\t" f["detect"] "\t" f["colorscheme"] "\t" dir
+		if (kind == "feature") out = "feature\t" id "\t" f["group"] "\t" f["desc"] "\t" f["default"] "\t" f["requires"] "\t" f["exclusive"] "\t" f["plugin"] "\t" f["spec"] "\t" f["detect"] "\t" f["colorscheme"] "\t" dir "\t" f["key"] "\t" f["need"] "\t" f["hint"]
 		else if (kind == "menu") out = "menu\t" id "\t" f["group"] "\t" f["label"] "\t" f["desc"] "\t" f["run"] "\t" f["args"] "\t" f["ask"] "\t" f["pick"] "\t" dir
 		else if (kind == "backup") out = "backup\t" id "\t" f["path"] "\t" f["secret"] "\t" dir
 		else return
@@ -62,7 +63,9 @@ _shell::nvim::registry_file() {
 		sub(/[ \t]+$/, "", v)
 		gsub(/\t/, " ", v)
 		if (k == "requires" || k == "exclusive") gsub(/[ \t]/, "", v)
-		if (k == "plugin") { f[k] = (f[k] == "" ? v : f[k] "," v) } else f[k] = v
+		if (k == "plugin" || k == "need") { f[k] = (f[k] == "" ? v : f[k] "," v) }
+		else if (k == "key") { f[k] = (f[k] == "" ? v : f[k] ";" v) }
+		else f[k] = v
 	}
 	END { emit() }
 	' "$1"
@@ -264,6 +267,12 @@ _shell::nvim::managed_write() {
 		key="$(_shell::nvim::rec_field "$rec" 2)"
 		st="$(_shell::nvim::flag_state "$profile" "$key" "$rec")"
 		plugins="$(_shell::nvim::rec_field "$rec" 8)"
+		# A feature is in effect only while everything it requires is on (the AI master switch relies on this).
+		if [ "$st" = "on" ]; then
+			for p in $(printf '%s' "$(_shell::nvim::rec_field "$rec" 6)" | tr ',' ' '); do
+				[ "$(_shell::nvim::flag_state "$profile" "$p")" = "on" ] || st="off"
+			done
+		fi
 		if [ "$st" = "on" ]; then
 			table="$table
   [\"$key\"] = true,"
@@ -350,6 +359,8 @@ M.theme = $themeval
 function M.on(key)
   return M.features[key] == true
 end
+
+$(cat "$SHELL_NVIM_TEMPLATE_DIR/managed_helpers.lua")
 
 return M" || rc=$?
 	[ "$rc" -eq 0 ] || [ "$rc" -eq "$RETURN_EXISTS" ] || return "$rc"
