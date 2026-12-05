@@ -288,7 +288,7 @@ $p"; done
 					if [ -f "$specfile" ]; then
 						specs="$specs
   -- $key
-$(sed 's/^/  /' "$specfile")"
+$(sed '1s/^[[:space:]]*return[[:space:]]*//; $s/,[[:space:]]*$//; $s/$/,/; s/^/  /' "$specfile")"
 					else
 						shell::logger::warn "Feature $key: spec file not found: $specfile"
 					fi

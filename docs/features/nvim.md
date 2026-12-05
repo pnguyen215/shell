@@ -268,7 +268,7 @@ desc      = Project-wide search and replace
 default   = off
 requires  = editor.picker
 plugin    = nvim-pack/nvim-spectre   # repeatable
-spec      = specs/spectre.lua        # optional lazy.nvim spec, injected when on
+spec      = specs/spectre.lua        # optional file: return { "owner/repo", ... } (a lazy.nvim spec), injected when on
 
 [menu 80-search/open]            # id sorts the menu; the part before / is the group
 group = Search and Replace
