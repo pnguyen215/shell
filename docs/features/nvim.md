@@ -431,6 +431,23 @@ Switching writes the flags and regenerates `lua/shell_managed/ide_keymaps_data.l
 | `git_diff_rev` | n | `<leader>gD` | - | - | Git: diff of this file against a revision |
 | `git_commit_detail` | n | `<leader>gc` | - | - | Git: details of a commit (files and diffs) |
 
+## Git history in Neovim
+
+Four features, all off by default, give a professional history experience without reimplementing what the library already has. The library's own viewers do the commit browsing; Neovim passes the right context (the current file, the line range, the repository root) and runs them in a floating terminal. Plugins handle the views that belong inside the buffer.
+
+| Feature          | View                                                                                          | Key (default profile)                                            | Handled by                                                                      |
+| ---------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `gitview.history` | History of the repository, of the current file, of the selected lines                         | `<leader>gl` repo (selection in Visual mode), `<leader>gf` file   | `shell::git::history::fzf` (fzf timeline, dashboard, commit inspector)          |
+| `gitview.blame`   | Who changed this line (popup), blame of the whole file (toggle), open the commit of a line    | `<leader>gm`, `<leader>gB`, `<leader>go`                          | gitsigns (instant, in the buffer); `shell::git::log::blame` when gitsigns is absent |
+| `gitview.graph`   | Commit graph of all branches                                                                  | `<leader>gG`                                                      | `shell::git::log::graph --all`                                                  |
+| `gitview.diff`    | Diff of this file against HEAD (`<leader>gd`) or a revision (`<leader>gD`), commit details (`<leader>gc`) | see the keymap profiles                                | diffview.nvim for the diff; `shell::git::diff::fzf` for the commit details (changed files with diff preview) |
+
+Why this split: gitsigns already tracks every line, so a blame popup costs nothing; diffview.nvim is a maintained two-pane diff; fzf browsing of commits is exactly what the library functions do, so they are reused as they are. The keys follow the keymap profile in effect (`shell::nvim::ide::keymap`). Large repositories: a history or graph view loads at most `git.max_commits` commits (default 300) and runs as a terminal job, so the editor never waits. Without a repository, or in a buffer that is not a file, a message says so.
+
+## IDE limits
+
+`shell::nvim::ide::limits list|get|set|reset` shows and changes every limit of IDE mode: navigation caps (`nav.*`), the size of git views (`git.max_commits`), the large-file thresholds and the memory limits (`perf.*`). They live in `~/.shell-config/nvim/ide/limits.conf` (`key=value` lines, yours to edit), `SHELL_NVIM_LIMIT_<KEY>` overrides one for a single run, an invalid value falls back to the default with a warning, and a change is synced into `lua/shell_managed/ide.lua`.
+
 ## Profiles
 
 A profile is a `NVIM_APPNAME`: its config, data, state and cache directories are separate. Profile `work` is app name `nvim-work`; `default` is plain `nvim`. A name is 1–64 characters of letters, digits, `.`, `_`, `-`.
@@ -536,6 +553,7 @@ Every public function, with its main flags, an example and the feature key that 
 | `ide::conflicts`            | IDE keys another feature also claims (exit 7)                    | `--profile`                                                        | `ide::conflicts`                         | `ide.*`                               |
 | `ide::keys`                 | Keys of the enabled IDE components                               | `--profile`                                                        | `ide::keys`                              | `ide.*`                               |
 | `ide::keymap [list\|use <p>\|cheat [p]\|conflicts [p]\|pick]` | Show, switch and check the keymap profiles `default`, `vscode`, `intellij`. `use` flips `keymap.vscode` or `keymap.intellij` (exclusive; `default` turns both off); `cheat` prints keys, fallbacks and terminal limits; `conflicts` compares the profile with every enabled feature (exit 7); `pick` chooses in fzf with the cheat sheet as preview. Exit 3 for an unknown profile. | `--profile -n -y -q` |
+| `ide::limits [list\|get\|set\|reset]` | Every limit of IDE mode with value, default and meaning (`list`), one value (`get`), change one (`set <key> <value>`, validated) or reset one or all (`reset [key]`). Stored in `limits.conf`, synced into the managed Lua. Exit 3 for an unknown limit, 2 for an invalid value. | `--profile -n -y -q` |
 | `project::open`             | Open a project in the IDE workspace (profile, preset, layout)    | `--profile --preset --restore --last --clean --tree --terminal -n` | `project::open ~/code/app --clean`       | `ide.*`                               |
 | `project::fzf`              | Pick a project from recent and registered roots, then open it    | the `project::open` options                                        | `project::fzf`                           | `ide.*`                               |
 | `project::register`         | Add a project root to the picker                                 | `-n`                                                               | `project::register ~/code`               | -                                     |
@@ -543,6 +561,7 @@ Every public function, with its main flags, an example and the feature key that 
 | `project::list`             | Registered roots and the projects found in them                  | `--roots --plain`                                                  | `project::list --roots`                  | -                                     |
 | `project::recent`           | Recently opened projects, newest first                           | `--plain --clear -y`                                               | `project::recent`                        | -                                     |
 | `ide::keymap`               | Keymap profiles: list, use, cheat, conflicts, pick               | `--profile -n -y -q`                                               | `ide::keymap use vscode`                 | `ide::keymap`                         |
+| `ide::limits`               | Show and change the IDE limits (navigation, git views, memory)   | `--profile -n -y -q`                                               | `ide::limits set perf.max_terminals 5`   | `ide::limits`                         |
 | `ai::list`                  | AI features with state                                           |                                                                    | `ai::list`                               | `ai.*`                                |
 | `ai::enable`                | Enable Claude and/or OpenCode (turns the master on)              | `claude opencode all --sync -y`                                    | `ai::enable claude`                      | `ai.claude`, `ai.opencode`            |
 | `ai::disable`               | Disable providers (master untouched)                             | `all`                                                              | `ai::disable opencode`                   | `ai.claude`, `ai.opencode`            |
@@ -722,6 +741,10 @@ Layout: `<prefix>/share/shell-nvim/versions/<tag>`, a `current` symlink, a `prev
 | `nav.mouse`   | nav | off | `nav.hover` | mouse hover after a pause, Ctrl+Click / Alt+Click to the definition |
 | `keymap.vscode`   | keymap | off | | the VS Code keymap profile (switches `keymap.intellij` off) |
 | `keymap.intellij` | keymap | off | | the IntelliJ keymap profile (switches `keymap.vscode` off) |
+| `gitview.history` | gitview | off | | history of the repository, a file or selected lines (library fzf viewer) |
+| `gitview.blame`   | gitview | off | | line blame popup, whole-file blame, open the commit of a line (gitsigns) |
+| `gitview.graph`   | gitview | off | | commit graph (library graph view) |
+| `gitview.diff`    | gitview | off | | diff against HEAD or a revision (diffview.nvim), commit details (library) |
 | `lang.python` `lang.go` `lang.java` `lang.css` `lang.html` `lang.javascript` `lang.bash` `lang.c`                  | lang   | off     | `lsp.core`        | the language's parsers, formatter, linter, debug adapter, filetype options and run key (Mason tools via `lang::install_tools`) |
 | `lang.react`                                                                                                       | lang   | off     | `lang.javascript` | JSX/TSX parsing, formatter, linter, organize imports                                                                           |
 | `lang.recommended`                                                                                                 | lang   | off     | every language    | the bundle: enabling it enables all of them                                                                                    |

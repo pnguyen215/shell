@@ -39,7 +39,8 @@ function M.git_root(dir)
   return out[1]
 end
 
--- Run a shell command in a floating terminal; the window closes when the command ends successfully.
+-- Run a shell command in a floating terminal; the window closes when the command ends successfully (unless opts.keep: the
+-- output stays, scrollable, until q).
 function M.float_term(cmd, opts)
   opts = opts or {}
   local width = math.floor(vim.o.columns * 0.9)
@@ -55,7 +56,7 @@ function M.float_term(cmd, opts)
     term = true,
     cwd = opts.cwd,
     on_exit = function(_, code)
-      if code == 0 and vim.api.nvim_win_is_valid(win) then vim.api.nvim_win_close(win, true) end
+      if code == 0 and not opts.keep and vim.api.nvim_win_is_valid(win) then vim.api.nvim_win_close(win, true) end
     end,
   })
   vim.keymap.set("n", "q", function() if vim.api.nvim_win_is_valid(win) then vim.api.nvim_win_close(win, true) end end, { buffer = buf, desc = "Close" })

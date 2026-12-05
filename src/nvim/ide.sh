@@ -106,6 +106,7 @@ _shell::nvim::ide_lua_write() {
 	for key in $(_shell::nvim::preset_keys ide); do
 		_shell::nvim::feature_effective "$profile" "$key" && active="yes"
 	done
+	[ -n "$active" ] || { _shell::nvim::ide_runtime_active "$profile" && active="yes"; }
 	[ -n "$active" ] || return 0
 	app="$(_shell::nvim::appname "$profile")" || return "$RETURN_INVALID"
 	dir="$SHELL_NVIM_IDE_SESSION_DIR/$app"
@@ -121,8 +122,14 @@ _shell::nvim::ide_lua_write() {
 return {"
 	[ -z "$dir" ] || content="$content
   session_dir = \"$dir\","
+	local lib="$SHELL_SRC_DIR/shell.sh"
+	case "$lib" in *[\"\\]* | *"
+"*) lib="" ;; esac
+	[ -z "$lib" ] || content="$content
+  lib = \"$lib\","
 	content="$content
   root_markers = { ${markers%, } },
+$(_shell::nvim::limits_lua)
 }"
 	_shell::nvim::write_managed "$cfg/lua/shell_managed/ide.lua" "$content" || rc=$?
 	[ "$rc" -eq 0 ] || [ "$rc" -eq "$RETURN_EXISTS" ] || return "$rc"
