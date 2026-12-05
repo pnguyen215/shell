@@ -72,3 +72,15 @@ function M.env(name)
   if v == nil or v == "" then return nil end
   return v
 end
+
+-- Open or close the quickfix ("c") or location ("l") list.
+function M.toggle_list(kind)
+  if kind == "l" then
+    local open = vim.fn.getloclist(0, { winid = 0 }).winid ~= 0
+    local ok = pcall(vim.cmd, open and "lclose" or "lopen")
+    if not ok then vim.notify("Location list is empty", vim.log.levels.INFO) end
+  else
+    local open = vim.fn.getqflist({ winid = 0 }).winid ~= 0
+    vim.cmd(open and "cclose" or "copen")
+  end
+end
