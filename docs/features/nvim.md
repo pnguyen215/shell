@@ -62,15 +62,30 @@ shell::nvim::ide::apply standard              # minimal | standard | full
 shell::nvim::project::register ~/code         # a folder of projects, or one project
 shell::nvim::project::fzf                     # pick a project and open it in the IDE layout
 
-# 10. Health check, and the keys of everything you enabled
+# 10. Navigation and a keymap profile (go to definition, hover docs, call hierarchy; default | vscode | intellij)
+shell::nvim::feature::enable nav.goto nav.hover nav.calls
+shell::nvim::ide::keymap use intellij         # `ide::keymap cheat` prints the keys; `ide::keymap conflicts` checks them
+
+# 11. Git history from inside Neovim (history, blame, graph, diff)
+shell::nvim::feature::enable gitview.history gitview.blame gitview.graph gitview.diff
+
+# 12. Keep it fast: measure against the budget, then cap what a session may hold
+shell::nvim::feature::enable perf.bigfile perf.memory
+shell::nvim::ide::perf                        # startup against the budget; `ide::status` and `ide::clean` for a running session
+shell::nvim::ide::limits list                 # every cap, editable with `ide::limits set <key> <value>`
+
+# 13. Short aliases (snepo, snepf, sneil ...), only the names that are free
+shell::nvim::ide::alias enable
+
+# 14. Health check, and the keys of everything you enabled
 shell::nvim::health::check
 shell::nvim::keymap::conflicts
 
-# 11. A first backup
+# 15. A first backup
 shell::nvim::backup::create --keep 5
 ```
 
-`shell::nvim::setup` runs steps 1–4 in one go; `shell::nvim::manage` (alias `snvim`) is the menu for all of it, so you can do steps 5–11 from there too. Start Neovim with `NVIM_APPNAME=nvim-work nvim` (or `nvim-work` after `shell::nvim::profile::alias`).
+`shell::nvim::setup` runs steps 1–4 in one go; `shell::nvim::manage` (alias `snvim`) is the menu for all of it, so you can do steps 5–15 from there too. Start Neovim with `NVIM_APPNAME=nvim-work nvim` (or `nvim-work` after `shell::nvim::profile::alias`).
 
 ## New laptop from a backup
 
@@ -108,7 +123,7 @@ shell::nvim::keymap::conflicts
 
 ## The control panel
 
-`shell::nvim::manage` opens an fzf menu: first the groups (Install and Upgrade, Profiles, Themes, Languages, Search and Replace, IDE Mode, Feature Toggles, AI, Backup and Restore, Health and Diagnostics, Uninstall and Cleanup), then the entries of the group you pick. Every row has a one-sentence description, the preview pane explains what Enter will run, and the header shows the profile, the active theme, how many features are on and when the last backup was made. Esc steps back, then leaves. The menu only calls the functions documented below.
+`shell::nvim::manage` opens an fzf menu: first the groups (Install and Upgrade, Profiles, Themes, Languages, Search and Replace, IDE Mode, Navigation and Keymaps, Git History, Performance and Memory, Feature Toggles, AI, Backup and Restore, Health and Diagnostics, Uninstall and Cleanup), then the entries of the group you pick. Every row has a one-sentence description, the preview pane explains what Enter will run, and the header shows the profile, the active theme, how many features are on and when the last backup was made. Esc steps back, then leaves. The menu only calls the functions documented below.
 
 Without the menu: `shell::nvim::manage --list` prints every entry; `shell::nvim::manage --run 20-profiles/switch work` runs one (extra arguments go to its function); `-n` prints the command instead of running it. If fzf is missing, `manage` offers to install it and otherwise prints the entries and how to run them.
 
@@ -292,6 +307,25 @@ shell::nvim::project::unregister ~/code
 Where projects come from: the recent list (`~/.shell-config/nvim/ide/recent`, newest first, `SHELL_NVIM_IDE_RECENT_MAX` entries), and the registered roots (`projects.conf`, plus any in `SHELL_NVIM_PROJECT_ROOTS`, colon separated and read only). A root that has a marker (`.git`, `go.mod`, `package.json` ... see `SHELL_NVIM_IDE_ROOT_MARKERS`) is offered itself; its sub-folders that have one are offered too. Both files are generated and start with a `GENERATED` header; one without it is yours, it is read but never rewritten (exit 7). They live under `~/.shell-config/nvim/ide/` together with the sessions, so a backup carries all of it.
 
 If fzf is missing, `project::fzf` and `ide::preset_fzf` offer to install it and otherwise print the projects, or the presets, and the direct commands.
+
+### Registering and unregistering
+
+```bash
+shell::nvim::project::register ~/code ../code/        # one root: both spellings are the same canonical path
+shell::nvim::project::unregister ~/code               # any spelling, also a folder that was deleted since
+shell::nvim::project::unregister --pick               # fzf multi-select of the registered roots (Tab marks several)
+shell::nvim::project::unregister --pick -y            # no confirmation
+shell::nvim::project::unregister ~/code -n            # show what would go, change nothing
+```
+
+What changed and why:
+
+- Paths are stored once, in their canonical form (symlinks resolved, trailing `/`, `.` and `..` removed), so `register ~/code` and `register ~/code/` can no longer create two roots and `unregister` finds a root whatever way you spell it.
+- `unregister` removes the root and every project under it from the recent list. It also removes the saved sessions of those projects, after a confirmation (without a terminal the sessions are kept and the message says to add `--yes`).
+- `unregister --pick` lists the registered roots in fzf (`--multi`); Esc cancels with exit 9, and it exits 8 when nothing is registered. It cannot be combined with a folder argument (exit 2).
+- Two shells writing at once no longer lose a root: every write takes a lock (`~/.shell-config/nvim/ide/.lock`). A lock left by a crashed shell is taken over once its process is gone or it is older than a minute. `SHELL_NVIM_LOCK_WAIT` is how many seconds to wait for a lock held by a live shell (default 5).
+- A registry file or folder that cannot be written is reported by name instead of failing silently.
+- Re-registering a root that is already there moves nothing and rewrites nothing (idempotent), and the lock is never part of a backup.
 
 ## Navigation, hover and keymap profiles
 
@@ -611,7 +645,7 @@ Every public function, with its main flags, an example and the feature key that 
 | `project::open`             | Open a project in the IDE workspace (profile, preset, layout)    | `--profile --preset --restore --last --clean --tree --terminal -n` | `project::open ~/code/app --clean`       | `ide.*`                               |
 | `project::fzf`              | Pick a project from recent and registered roots, then open it    | the `project::open` options                                        | `project::fzf`                           | `ide.*`                               |
 | `project::register`         | Add a project root to the picker                                 | `-n`                                                               | `project::register ~/code`               | -                                     |
-| `project::unregister`       | Remove a project root                                            | `-n`                                                               | `project::unregister ~/code`             | -                                     |
+| `project::unregister`       | Remove project roots (any spelling; `--pick` for fzf)            | `-p --pick -y -n`                                                  | `project::unregister ~/code`             | -                                     |
 | `project::list`             | Registered roots and the projects found in them                  | `--roots --plain`                                                  | `project::list --roots`                  | -                                     |
 | `project::recent`           | Recently opened projects, newest first                           | `--plain --clear -y`                                               | `project::recent`                        | -                                     |
 | `ide::keymap`               | Keymap profiles: list, use, cheat, conflicts, pick               | `--profile -n -y -q`                                               | `ide::keymap use vscode`                 | `ide::keymap`                         |
@@ -741,7 +775,7 @@ Layout: `<prefix>/share/shell-nvim/versions/<tag>`, a `current` symlink, a `prev
 | `project::open <folder>`       | Run `nvim` in the folder with the profile's `NVIM_APPNAME`, record it as recent, and pass the layout to the IDE components. `--preset` applies a preset to the profile first. `-n` prints the command and changes nothing. Exit 3: folder, profile or Neovim missing. | `--profile --preset --restore --last --clean --tree --terminal -n -y -q` |
 | `project::fzf`                 | Pick from the recent list and the registered roots (preview: the folder listing), then `open`. Without fzf it prints the `project::open` commands (exit 3); exit 8 when there is nothing to pick.                                                                     | the `project::open` options                                              |
 | `project::register <folder>`   | Add a root to `~/.shell-config/nvim/ide/projects.conf`. Registering twice changes nothing. Exit 3: not a directory.                                                                                                                                                   | `-n -q`                                                                  |
-| `project::unregister <folder>` | Remove a root (the folder on disk is untouched; a folder that no longer exists can still be removed).                                                                                                                                                                 | `-n -q`                                                                  |
+| `project::unregister [folder...] [--pick] [-y]` | Remove roots and the recent entries and sessions under them (the folder on disk is untouched; a folder that no longer exists can still be removed). `--pick` chooses in fzf.                                                                                                                                                                 | `-n -q`                                                                  |
 | `project::list`                | The registered roots, and the projects found in them (and in the recent list).                                                                                                                                                                                        | `--roots --plain`                                                        |
 | `project::recent`              | The recent list, newest first; deleted folders are marked `(missing)`.                                                                                                                                                                                                | `--plain --clear -n -y`                                                  |
 
@@ -905,6 +939,41 @@ Completion (blink.cmp, default preset): `<C-space>` open, `<C-n>`/`<C-p>` move, 
 | Secrets missing after a restore               | By design: backups exclude them. Set the variables again, or `shell::nvim::ai::key`.                                                         |
 | fzf menu does not open                        | fzf is missing: `manage` offers to install it and otherwise prints the entries and how to run them.                                          |
 
+## Where files live
+
+All state of the toolkit is under `~/.shell-config` (`SHELL_NVIM_STATE_DIR`), never inside the library or your project folders:
+
+```text
+~/.shell-config/
+└── nvim/
+    ├── active                    active profile
+    ├── profiles/<profile>/features.conf   feature flags of a profile (key=on|off)
+    ├── ide/
+    │   ├── projects.conf         registered project roots
+    │   ├── recent                recently opened projects, newest first
+    │   ├── sessions/             one saved session per project
+    │   ├── limits.conf           IDE limits (yours to edit; ide::limits)
+    │   ├── aliases.sh            generated aliases (ide::alias enable|disable)
+    │   └── .lock                 transient registry lock (never backed up)
+    └── baselines, snapshots      startup measurements and rollbacks
+~/.shell-config/backup/nvim/      archives (secrets are never included)
+<profile config>/lua/shell_managed/
+    init.lua  ide.lua             generated: feature map, settings and limits
+    ide_util.lua ide_nav.lua ide_keymaps.lua ide_git.lua ide_perf.lua
+                                  generated runtime of navigation, keymaps, git views and performance
+```
+
+Every generated file starts with a `GENERATED by shell::nvim` line; a file without it is yours and is left alone (exit 7). `backup::create` covers the registry, limits, aliases, keymap data, runtime and sessions, and leaves the lock and secrets out.
+
+## Windows (WSL only)
+
+Windows is supported through WSL and nothing else. Inside WSL the toolkit behaves as on Linux, with these caveats:
+
+- Keep projects on the Linux filesystem (`~/code`). Paths under `/mnt/c` work, but file watching and `git` are much slower there, so `perf` and the git views will look worse.
+- The clipboard needs a provider that reaches Windows (`wl-clipboard` with WSLg, or `win32yank` on the PATH); without it, `"+y` stays inside Neovim.
+- Which keys reach Neovim depends on the terminal you run WSL in. Windows Terminal passes `Ctrl` and `Alt` combinations, but not `Cmd` or `Win`; `Ctrl+Click` works when the terminal reports mouse modifiers. See the click and terminal notes in [Navigation, hover and keymap profiles](#navigation-hover-and-keymap-profiles) and use the fallback keys of your profile.
+- Paths are stored as Linux paths. Register `/home/you/code`, not `C:\Users\you\code`.
+
 ## Settings
 
 Set before sourcing the library, or in your environment. All have defaults.
@@ -923,6 +992,10 @@ Set before sourcing the library, or in your environment. All have defaults.
 | `SHELL_NVIM_IDE_PRESET`                                    | `standard`                    | IDE preset of a profile that has not chosen one.              |
 | `SHELL_NVIM_PROJECT_ROOTS`                                 | unset                         | Extra project roots, separated by colons (read only).         |
 | `SHELL_NVIM_IDE_RECENT_MAX`                                | `20`                          | Recent projects kept.                                         |
+| `SHELL_NVIM_LOCK_WAIT`                                     | `5`                           | Seconds to wait for the project registry lock.                |
+| `SHELL_NVIM_IDE_LIMITS_FILE`                               | `~/.shell-config/nvim/ide/limits.conf` | IDE limits (`key=value`, yours to edit; `ide::limits`).       |
+| `SHELL_NVIM_LIMIT_<KEY>`                                   | unset                         | Overrides one limit for this shell, e.g. `SHELL_NVIM_LIMIT_GIT_MAX_COMMITS=100`. |
+| `SHELL_NVIM_IDE_ALIASES_FILE`                              | `~/.shell-config/nvim/ide/aliases.sh` | Generated alias file (`ide::alias enable`).                   |
 | `SHELL_NVIM_IDE_ROOT_MARKERS`                              | `.git .hg package.json ...`   | Files that mark a project root (picker and `ide.root`).       |
 | `SHELL_NVIM_TOOLS_LANGS`                                   | `lua shell`                   | Default Mason language presets.                               |
 | `SHELL_NVIM_STARTUP_RUNS` / `SHELL_NVIM_STARTUP_TOLERANCE` | `5` / `20`                    | Startup measurement defaults.                                 |
