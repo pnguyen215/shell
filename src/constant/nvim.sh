@@ -23,6 +23,8 @@
 : "${SHELL_NVIM_BIN_DIR:=$SHELL_NVIM_PREFIX/bin}"
 : "${SHELL_NVIM_STATE_DIR:=${SHELL_CONFIG_DIR:-$HOME/.shell-config}/nvim}"
 : "${SHELL_NVIM_BACKUP_DIR:=${SHELL_CONFIG_DIR:-$HOME/.shell-config}/backup/nvim}"
+# Backups kept per profile after `backup::create` (0 = keep all).
+: "${SHELL_NVIM_BACKUP_KEEP:=0}"
 SHELL_NVIM_ACTIVE_FILE="$SHELL_NVIM_STATE_DIR/active"
 SHELL_NVIM_ALIASES_FILE="$SHELL_NVIM_STATE_DIR/profiles.sh"
 SHELL_NVIM_SNAPSHOT_DIR="$SHELL_NVIM_STATE_DIR/snapshots"

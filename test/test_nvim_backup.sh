@@ -26,11 +26,11 @@ t_rc "create: unknown part" 2 shell::nvim::backup::create --profile work --what 
 t_rc "create: --what without value" 2 shell::nvim::backup::create --what
 t_rc "create: relative --out" 2 shell::nvim::backup::create --profile work --out rel
 t_rc "create: missing profile" 3 shell::nvim::backup::create --profile ghost
-t_rc "create -n: prints only" 0 shell::nvim::backup::create -n --profile work
+t_rc "create -n: prints only" 0 shell::nvim::backup::create -n --profile work --what "config data state"
 t_has "create -n: shows a tar command" "tar" "$T_OUT"
 t_eq "create -n: nothing written" "0" "$(count '*.tar.gz')"
 
-t_rc "create work" 0 shell::nvim::backup::create --profile work
+t_rc "create work" 0 shell::nvim::backup::create --profile work --what "config managed data state"
 A1="$(printf '%s\n' "$T_OUT" | tail -n 1)"
 t_eq "create: one archive" "1" "$(count 'nvim-work-*.tar.gz')"
 t_eq "create: path printed exists" "yes" "$(exists "$A1")"
@@ -96,12 +96,12 @@ t_rc "export -n" 0 shell::nvim::backup::export -n work "$HOME/w.tar.gz"
 t_eq "export -n: nothing written" "no" "$(exists "$HOME/w.tar.gz")"
 mkdir -p "$C/nvim-work/.git"
 printf 'g\n' >"$C/nvim-work/.git/HEAD"
-t_rc "export" 0 shell::nvim::backup::export work "$HOME/w.tar.gz"
+t_rc "export --simple" 0 shell::nvim::backup::export --simple work "$HOME/w.tar.gz"
 t_has "export: one top-level directory" "nvim-work/init.lua" "$(tar -tzf "$HOME/w.tar.gz")"
 t_has "export: includes .git by default" ".git/HEAD" "$(tar -tzf "$HOME/w.tar.gz")"
 t_eq "export: private" "600" "$(stat -f %Lp "$HOME/w.tar.gz" 2>/dev/null || stat -c %a "$HOME/w.tar.gz")"
-t_rc "export: existing file refused" 7 shell::nvim::backup::export work "$HOME/w.tar.gz"
-t_rc "export --force --no-git" 0 shell::nvim::backup::export --force --no-git work "$HOME/w.tar.gz"
+t_rc "export: existing file refused" 7 shell::nvim::backup::export --simple work "$HOME/w.tar.gz"
+t_rc "export --simple --force --no-git" 0 shell::nvim::backup::export --simple --force --no-git work "$HOME/w.tar.gz"
 t_lacks "export --no-git" ".git/HEAD" "$(tar -tzf "$HOME/w.tar.gz")"
 
 t_rc "import: help" 0 shell::nvim::backup::import -h
