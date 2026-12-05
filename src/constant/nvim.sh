@@ -28,6 +28,13 @@ SHELL_NVIM_ALIASES_FILE="$SHELL_NVIM_STATE_DIR/profiles.sh"
 SHELL_NVIM_SNAPSHOT_DIR="$SHELL_NVIM_STATE_DIR/snapshots"
 SHELL_NVIM_STARTUP_DIR="$SHELL_NVIM_STATE_DIR/startup"
 
+# --- Feature registry and flags ----------------------------------------------
+# Registry files (INI-like, read and never sourced): the shipped ones, then your drop-ins (a later file wins for a key).
+: "${SHELL_NVIM_REGISTRY_DIR:=$SHELL_SRC_DIR/data/nvim/registry}"
+: "${SHELL_NVIM_REGISTRY_USER_DIR:=$SHELL_NVIM_STATE_DIR/registry.d}"
+# Per-profile state: <profile>/features.conf (key=on|off) and the theme choice.
+: "${SHELL_NVIM_PROFILES_DIR:=$SHELL_NVIM_STATE_DIR/profiles}"
+
 # --- Profiles ----------------------------------------------------------------
 : "${SHELL_NVIM_DEFAULT_PROFILE:=default}"
 : "${SHELL_NVIM_APPNAME_PREFIX:=nvim-}"
