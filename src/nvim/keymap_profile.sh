@@ -105,13 +105,10 @@ _shell::nvim::keymap_profile_lines() {
 #   _shell::nvim::ide_runtime_active work && echo yes
 #
 _shell::nvim::ide_runtime_active() {
-	local g k
-	for g in nav keymap gitview perf; do
-		for k in $(_shell::nvim::preset_keys "$g"); do
-			_shell::nvim::feature_effective "$1" "$k" && return 0
-		done
-	done
-	return 1
+	local file
+	file="$(_shell::nvim::flags_file "$1")" || return 1
+	# These features are off unless switched on, so the profile's flag file alone tells (one read, no registry walk).
+	[ -f "$file" ] && grep -qE '^(nav|keymap|gitview|perf)\.[A-Za-z0-9_.-]+=on$' "$file"
 }
 
 # @internal

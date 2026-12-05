@@ -448,6 +448,29 @@ Why this split: gitsigns already tracks every line, so a blame popup costs nothi
 
 `shell::nvim::ide::limits list|get|set|reset` shows and changes every limit of IDE mode: navigation caps (`nav.*`), the size of git views (`git.max_commits`), the large-file thresholds and the memory limits (`perf.*`). They live in `~/.shell-config/nvim/ide/limits.conf` (`key=value` lines, yours to edit), `SHELL_NVIM_LIMIT_<KEY>` overrides one for a single run, an invalid value falls back to the default with a warning, and a change is synced into `lua/shell_managed/ide.lua`.
 
+## Aliases
+
+`shell::nvim::ide::alias enable` writes a short alias for each project and IDE function, so you type `snepo` instead of `shell::nvim::project::open`. It follows the library's convention (the `sn` prefix, a `-n` dry-run twin such as `snepo-n`) but is generated, so it can be switched on and off and never takes a name that is in use. `snvim` (already in `alias/alias.sh`) opens the control panel (`shell::nvim::manage`).
+
+```bash
+shell::nvim::ide::alias list           # alias, target, state (free / taken / as <new name>), description
+shell::nvim::ide::alias enable         # write ~/.shell-config/nvim/ide/aliases.sh
+shell::nvim::ide::alias enable --rename   # a taken name gets a trailing underscore instead of being skipped
+shell::nvim::ide::alias disable        # remove the file
+```
+
+Before writing, every name is checked with `command -v` (commands, functions and aliases of the current shell) and against the library's `alias/alias.sh`. A name that is taken is skipped and reported; it is never overridden. The file is loaded by `alias/nvim.sh` with the library's other aliases, only when it carries the generated header; a hand-written file in that place is left alone (exit 7). `-n` prints what would change.
+
+| Alias                | Function                              | Alias                | Function                          |
+| -------------------- | ------------------------------------- | -------------------- | --------------------------------- |
+| `snepo`              | `project::open`                       | `sneia`              | `ide::apply`                      |
+| `snepf`              | `project::fzf`                        | `sneil`              | `ide::list`                       |
+| `snepr`              | `project::register`                   | `sneip`              | `ide::preset_fzf`                 |
+| `snepu`              | `project::unregister`                 | `sneif`              | `ide::fzf`                        |
+| `snepl`              | `project::list`                       | `sneic`              | `ide::conflicts`                  |
+| `snepc`              | `project::recent`                     | `sneik`              | `ide::keymap`                     |
+| `sneim`              | `ide::limits`                         | `snvim`              | `manage` (existing alias)         |
+
 ## Profiles
 
 A profile is a `NVIM_APPNAME`: its config, data, state and cache directories are separate. Profile `work` is app name `nvim-work`; `default` is plain `nvim`. A name is 1–64 characters of letters, digits, `.`, `_`, `-`.
@@ -554,6 +577,7 @@ Every public function, with its main flags, an example and the feature key that 
 | `ide::keys`                 | Keys of the enabled IDE components                               | `--profile`                                                        | `ide::keys`                              | `ide.*`                               |
 | `ide::keymap [list\|use <p>\|cheat [p]\|conflicts [p]\|pick]` | Show, switch and check the keymap profiles `default`, `vscode`, `intellij`. `use` flips `keymap.vscode` or `keymap.intellij` (exclusive; `default` turns both off); `cheat` prints keys, fallbacks and terminal limits; `conflicts` compares the profile with every enabled feature (exit 7); `pick` chooses in fzf with the cheat sheet as preview. Exit 3 for an unknown profile. | `--profile -n -y -q` |
 | `ide::limits [list\|get\|set\|reset]` | Every limit of IDE mode with value, default and meaning (`list`), one value (`get`), change one (`set <key> <value>`, validated) or reset one or all (`reset [key]`). Stored in `limits.conf`, synced into the managed Lua. Exit 3 for an unknown limit, 2 for an invalid value. | `--profile -n -y -q` |
+| `ide::alias [list\|enable\|disable]` | `list` shows every alias with target, state and description; `enable` writes the generated alias file after checking each name against `command -v` and `alias/alias.sh` (a taken name is skipped and reported, or renamed with `--rename`); `disable` removes it. Exit 7 when the file is not generated. | `--rename -n -q` |
 | `project::open`             | Open a project in the IDE workspace (profile, preset, layout)    | `--profile --preset --restore --last --clean --tree --terminal -n` | `project::open ~/code/app --clean`       | `ide.*`                               |
 | `project::fzf`              | Pick a project from recent and registered roots, then open it    | the `project::open` options                                        | `project::fzf`                           | `ide.*`                               |
 | `project::register`         | Add a project root to the picker                                 | `-n`                                                               | `project::register ~/code`               | -                                     |
@@ -562,6 +586,7 @@ Every public function, with its main flags, an example and the feature key that 
 | `project::recent`           | Recently opened projects, newest first                           | `--plain --clear -y`                                               | `project::recent`                        | -                                     |
 | `ide::keymap`               | Keymap profiles: list, use, cheat, conflicts, pick               | `--profile -n -y -q`                                               | `ide::keymap use vscode`                 | `ide::keymap`                         |
 | `ide::limits`               | Show and change the IDE limits (navigation, git views, memory)   | `--profile -n -y -q`                                               | `ide::limits set perf.max_terminals 5`   | `ide::limits`                         |
+| `ide::alias`                | Short aliases for the project and IDE functions, with collision checks | `--rename -n -q`                                              | `ide::alias enable`                      | `ide::alias`                          |
 | `ai::list`                  | AI features with state                                           |                                                                    | `ai::list`                               | `ai.*`                                |
 | `ai::enable`                | Enable Claude and/or OpenCode (turns the master on)              | `claude opencode all --sync -y`                                    | `ai::enable claude`                      | `ai.claude`, `ai.opencode`            |
 | `ai::disable`               | Disable providers (master untouched)                             | `all`                                                              | `ai::disable opencode`                   | `ai.claude`, `ai.opencode`            |
