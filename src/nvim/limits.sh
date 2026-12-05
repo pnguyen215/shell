@@ -32,7 +32,8 @@ perf.undo_levels	1000	int	undo history per buffer
 perf.session_max_files	30	int	saved sessions kept (the oldest are removed)
 perf.session_max_kb	512	int	largest saved session file in KB (bigger ones are removed)
 perf.watcher_max_files	20000	int	above this many files in a project, file watchers are switched off
-perf.startup_budget_ms	150	int	startup budget for shell::nvim::ide::perf
+perf.startup_budget_ms	150	int	total startup budget for shell::nvim::ide::perf
+perf.first_editor_budget_ms	120	int	time-to-first-usable-editor budget for shell::nvim::ide::perf
 perf.plugin_budget_ms	30	int	a plugin slower than this is flagged by shell::nvim::ide::perf
 perf.excludes	node_modules,.git,vendor,dist,build,target,.cache,.next,__pycache__	list	folders left out of file watchers and search
 EOF

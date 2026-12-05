@@ -9,6 +9,10 @@ local WARN = vim.log.levels.WARN
 
 -- True when a language server that can answer `method` is attached to the current buffer; says why not otherwise.
 local function lsp_ok(method)
+  if vim.b.shell_bigfile then
+    U.note("This is a large file: language features are off for it (perf.bigfile). Raise the limit with shell::nvim::ide::limits set perf.bigfile_mb <MB>.", WARN)
+    return false
+  end
   if #vim.lsp.get_clients({ bufnr = 0, method = method }) > 0 then return true end
   if #vim.lsp.get_clients({ bufnr = 0 }) > 0 then
     U.note("The language server of this buffer does not support " .. method .. ".", WARN)

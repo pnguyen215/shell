@@ -441,6 +441,8 @@ Four features, all off by default, give a professional history experience withou
 | `gitview.blame`   | Who changed this line (popup), blame of the whole file (toggle), open the commit of a line    | `<leader>gm`, `<leader>gB`, `<leader>go`                          | gitsigns (instant, in the buffer); `shell::git::log::blame` when gitsigns is absent |
 | `gitview.graph`   | Commit graph of all branches                                                                  | `<leader>gG`                                                      | `shell::git::log::graph --all`                                                  |
 | `gitview.diff`    | Diff of this file against HEAD (`<leader>gd`) or a revision (`<leader>gD`), commit details (`<leader>gc`) | see the keymap profiles                                | diffview.nvim for the diff; `shell::git::diff::fzf` for the commit details (changed files with diff preview) |
+| `perf.bigfile` | perf | off | | large files open with syntax, treesitter, LSP, hover and git signs off |
+| `perf.memory`  | perf | off | | caps on terminals and hidden buffers, idle buffers and servers released, bounded undo and sessions, search excludes |
 
 Why this split: gitsigns already tracks every line, so a blame popup costs nothing; diffview.nvim is a maintained two-pane diff; fzf browsing of commits is exactly what the library functions do, so they are reused as they are. The keys follow the keymap profile in effect (`shell::nvim::ide::keymap`). Large repositories: a history or graph view loads at most `git.max_commits` commits (default 300) and runs as a terminal job, so the editor never waits. Without a repository, or in a buffer that is not a file, a message says so.
 
@@ -469,7 +471,32 @@ Before writing, every name is checked with `command -v` (commands, functions and
 | `snepu`              | `project::unregister`                 | `sneif`              | `ide::fzf`                        |
 | `snepl`              | `project::list`                       | `sneic`              | `ide::conflicts`                  |
 | `snepc`              | `project::recent`                     | `sneik`              | `ide::keymap`                     |
-| `sneim`              | `ide::limits`                         | `snvim`              | `manage` (existing alias)         |
+| `sneim`              | `ide::limits`                         | `sneit`              | `ide::perf`                       |
+| `sneis`              | `ide::status`                         | `sneix`              | `ide::clean`                      |
+| `sneie`              | `ide::alias`                          | `snvim`              | `manage` (existing alias)         |
+
+## Performance and memory
+
+IDE mode has measurable targets, lazy loading, large-file protection and memory limits. Every limit is a setting (`shell::nvim::ide::limits`), never a hand edit of Lua.
+
+**Startup.** `shell::nvim::ide::perf` runs `nvim --startuptime` several times and reports the median total startup (budget `perf.startup_budget_ms`, default 150 ms), the time to the first usable editor (the VimEnter step; budget `perf.first_editor_budget_ms`, default 120 ms) and the slowest plugins by self time, flagging those above `perf.plugin_budget_ms` (default 30 ms). It exits 1 when a budget is exceeded. Everything that can be lazy is: the IDE plugins load by command, key or event (`VeryLazy`, `BufReadPre`), the navigation, keymap and git features are a few lines of Lua started from `init`, and the memory limits start after the first frame.
+
+**Large files** (`perf.bigfile`). A file above `perf.bigfile_mb` (default 2 MB), or with a line longer than `perf.bigfile_line_len` (default 3000 characters), opens with syntax, treesitter, the language server, hover and git signs off, swap and undo off, and a message says why and which limit to change. Navigation keys answer "large file" instead of failing.
+
+**Memory** (`perf.memory`):
+
+| Limit                          | Default | What it does                                                                                       |
+| ------------------------------ | ------- | -------------------------------------------------------------------------------------------------- |
+| `perf.max_terminals`           | 3       | Opening one more closes the oldest hidden terminal                                                 |
+| `perf.max_hidden_buffers`      | 15      | The oldest hidden, unmodified buffers beyond the cap are closed                                    |
+| `perf.idle_buffer_minutes`     | 30      | Hidden unmodified buffers idle this long are closed (0: never)                                     |
+| `perf.lsp_idle_minutes`        | 20      | A language server with no visible buffer is stopped; it restarts when you return to the buffer (0: never) |
+| `perf.undo_levels`             | 1000    | Undo history per buffer                                                                            |
+| `perf.session_max_files`, `perf.session_max_kb` | 30, 512 | Saved sessions kept; a bigger session file is removed                                     |
+| `perf.watcher_max_files`       | 20000   | Above this many files in a project, language servers get no file watchers                          |
+| `perf.excludes`                | node_modules, .git, vendor, dist, build, target, .cache, .next, __pycache__ | Left out of wildignore, grep and telescope |
+
+Modified buffers and buffers marked `vim.b.shell_keep = true` are never closed. `shell::nvim::ide::status` shows the buffers, language servers and terminals of a running Neovim (`--server`, the `$NVIM` of a terminal inside Neovim, or a socket found on the machine; start Neovim with `--listen <address>` to be sure) next to the limits, and `shell::nvim::ide::clean` releases what is idle. Inside Neovim: `:ShellStatus` and `:ShellClean`.
 
 ## Profiles
 
@@ -578,6 +605,9 @@ Every public function, with its main flags, an example and the feature key that 
 | `ide::keymap [list\|use <p>\|cheat [p]\|conflicts [p]\|pick]` | Show, switch and check the keymap profiles `default`, `vscode`, `intellij`. `use` flips `keymap.vscode` or `keymap.intellij` (exclusive; `default` turns both off); `cheat` prints keys, fallbacks and terminal limits; `conflicts` compares the profile with every enabled feature (exit 7); `pick` chooses in fzf with the cheat sheet as preview. Exit 3 for an unknown profile. | `--profile -n -y -q` |
 | `ide::limits [list\|get\|set\|reset]` | Every limit of IDE mode with value, default and meaning (`list`), one value (`get`), change one (`set <key> <value>`, validated) or reset one or all (`reset [key]`). Stored in `limits.conf`, synced into the managed Lua. Exit 3 for an unknown limit, 2 for an invalid value. | `--profile -n -y -q` |
 | `ide::alias [list\|enable\|disable]` | `list` shows every alias with target, state and description; `enable` writes the generated alias file after checking each name against `command -v` and `alias/alias.sh` (a taken name is skipped and reported, or renamed with `--rename`); `disable` removes it. Exit 7 when the file is not generated. | `--rename -n -q` |
+| `ide::perf` | Median of `--runs` startup runs (default 5): total and first-usable-editor time against `perf.startup_budget_ms` and `perf.first_editor_budget_ms`, plus the `--top` slowest plugins by self time (flagged above `perf.plugin_budget_ms`). `--budget` overrides the total budget for one run. Exit 1 when over budget, 2 for a bad number, 3 for a missing profile or nvim. | `--profile --runs --top --budget -n -q` |
+| `ide::status` | Counts of buffers, hidden buffers, modified buffers, language servers and terminals in a running Neovim (needs the runtime: any `nav.*`, `gitview.*` or `perf.*` feature), then the memory limits. | `--server -n` |
+| `ide::clean` | Closes hidden unmodified buffers, stops language servers without a visible buffer, closes hidden terminals, in a running Neovim; asks first (`-y`). | `--server -n -y` |
 | `project::open`             | Open a project in the IDE workspace (profile, preset, layout)    | `--profile --preset --restore --last --clean --tree --terminal -n` | `project::open ~/code/app --clean`       | `ide.*`                               |
 | `project::fzf`              | Pick a project from recent and registered roots, then open it    | the `project::open` options                                        | `project::fzf`                           | `ide.*`                               |
 | `project::register`         | Add a project root to the picker                                 | `-n`                                                               | `project::register ~/code`               | -                                     |
@@ -587,6 +617,9 @@ Every public function, with its main flags, an example and the feature key that 
 | `ide::keymap`               | Keymap profiles: list, use, cheat, conflicts, pick               | `--profile -n -y -q`                                               | `ide::keymap use vscode`                 | `ide::keymap`                         |
 | `ide::limits`               | Show and change the IDE limits (navigation, git views, memory)   | `--profile -n -y -q`                                               | `ide::limits set perf.max_terminals 5`   | `ide::limits`                         |
 | `ide::alias`                | Short aliases for the project and IDE functions, with collision checks | `--rename -n -q`                                              | `ide::alias enable`                      | `ide::alias`                          |
+| `ide::perf`                 | IDE startup, first usable editor and slowest plugins against the budget | `--profile --runs --top --budget -n -q`                          | `ide::perf --runs 10`                    | `ide::perf`                           |
+| `ide::status`               | Buffers, language servers, terminals of a running Neovim, and the limits | `--server -n`                                                  | `ide::status`                            | `ide::status`                         |
+| `ide::clean`                | Release idle buffers, language servers and hidden terminals              | `--server -n -y`                                               | `ide::clean -y`                          | `ide::clean`                          |
 | `ai::list`                  | AI features with state                                           |                                                                    | `ai::list`                               | `ai.*`                                |
 | `ai::enable`                | Enable Claude and/or OpenCode (turns the master on)              | `claude opencode all --sync -y`                                    | `ai::enable claude`                      | `ai.claude`, `ai.opencode`            |
 | `ai::disable`               | Disable providers (master untouched)                             | `all`                                                              | `ai::disable opencode`                   | `ai.claude`, `ai.opencode`            |

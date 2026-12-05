@@ -43,6 +43,9 @@ _shell::nvim::ide_preset_keys() {
 #
 _shell::nvim::ide_components() {
 	_shell::nvim::preset_keys ide
+	_shell::nvim::preset_keys nav
+	_shell::nvim::preset_keys gitview
+	_shell::nvim::preset_keys perf
 	printf '%s\n' ui.statusline tools.git
 }
 
@@ -275,7 +278,7 @@ shell::nvim::ide::apply() {
 	while IFS= read -r line; do [ -n "$line" ] && on_args+=("$line"); done <<EOF
 $members
 EOF
-	for key in $(_shell::nvim::preset_keys ide); do
+	for key in $(_shell::nvim::preset_keys ide) $(_shell::nvim::preset_keys nav) $(_shell::nvim::preset_keys gitview) $(_shell::nvim::preset_keys perf); do
 		printf '%s\n' "$members" | grep -qx "$key" && continue
 		rec="$(_shell::nvim::feature_record "$key")" || continue
 		[ "$(_shell::nvim::flag_state "$profile" "$key" "$rec")" = "on" ] && off_args+=("$key")

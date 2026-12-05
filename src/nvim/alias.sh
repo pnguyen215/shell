@@ -32,6 +32,10 @@ sneif	shell::nvim::ide::fzf	Flip IDE components with fzf
 sneic	shell::nvim::ide::conflicts	Report IDE keymap conflicts
 sneik	shell::nvim::ide::keymap	Keymap profiles (default, vscode, intellij)
 sneim	shell::nvim::ide::limits	Show and change the IDE limits
+sneit	shell::nvim::ide::perf	Measure IDE startup against the budget
+sneis	shell::nvim::ide::status	Buffers, language servers and terminals in use
+sneix	shell::nvim::ide::clean	Release idle buffers, language servers and terminals
+sneie	shell::nvim::ide::alias	List, enable or disable these aliases
 EOF
 }
 

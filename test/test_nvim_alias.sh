@@ -56,7 +56,9 @@ t_eq "idempotent: same content" "$before" "$(cat "$AF")"
 t_rc "enable with the aliases already defined" 0 shell::nvim::ide::alias enable
 t_has "still all there" 'alias snepo="shell::nvim::project::open"' "$(cat "$AF")"
 t_lacks "none skipped for being its own" "Skipped" "$T_OUT"
-for a in $(sed -n "s/^alias \([^=]*\)=.*/\1/p" "$AF"); do unalias "$a" 2>/dev/null; done
+while IFS= read -r a; do unalias "$a" 2>/dev/null; done <<EOF
+$(sed -n "s/^alias \([^=]*\)=.*/\1/p" "$AF")
+EOF
 t_rc "disable -n" 0 shell::nvim::ide::alias disable -n
 t_eq "disable -n: file stays" "yes" "$(fileaf)"
 t_rc "disable" 0 shell::nvim::ide::alias disable
