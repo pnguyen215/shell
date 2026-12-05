@@ -5,6 +5,41 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.14] - 2026-12-05
+
+### Added
+
+- **Neovim toolkit** (`src/nvim/`, `shell::nvim::*`): installs and manages Neovim without a
+  system-wide change — checksum-verified install, upgrade and rollback under `~/.local`;
+  isolated profiles (`NVIM_APPNAME`) with create, clone, rename, switch and per-profile
+  aliases; a starter Lua config scaffold; feature flags; seven theme presets; language presets
+  for Python, Go, Java, CSS, HTML, JavaScript, React, Bash and C/C++ (Mason servers, formatters,
+  linters and debug adapters); search and replace presets (Telescope or fzf-lua, grug-far or
+  Spectre, Flash, quickfix); Claude and OpenCode integration that keeps credentials in the
+  environment or the key store, never in a config file or backup; IDE mode (file tree, terminal,
+  buffer tabs, sessions, diagnostics, project roots); registered projects with a recent-project
+  picker; plugin and Mason tool management; health and keymap-conflict checks; backups with
+  `export`/`import` for a new machine, secret filtering and atomic restore; and uninstall.
+  `shell::nvim::setup` chains env → install → profile → plugins → tools → health, and
+  `shell::nvim::manage` (`snvim`) is the fzf control panel; `snvf` toggles features.
+  See `docs/features/nvim.md`.
+- New test coverage: `test/test_nvim_*.sh` and `test/support/nvim_toolkit.sh`.
+
+### Changed
+
+- The loader now sources the `nvim` module group (`SHELL_MODULE_GROUPS`), and
+  `scripts/gen_docs.sh`, `docs/development/architecture.md`, `README.md` and `docs/README.md`
+  list the new module and its feature page.
+
+### Fixed
+
+- `shell::git::branch::checkout` now fetches `refs/remotes/origin/<branch>` before checking
+  out. A refspec fetch into the local branch (`git fetch origin <b>:<b>`) was rejected as
+  non-fast-forward when local and remote had diverged; the new order writes only the
+  remote-tracking ref, creates the local branch with `--track origin/<branch>` when it is
+  missing, and lets the existing sync step resolve divergence. The command order printed by
+  `-n` and `docs/api/lang-git.md` match.
+
 ## [2.0.13] - 2026-12-04
 
 ### Added
@@ -84,6 +119,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 from` when no branch was given. File, search and regex scopes still walk every
   branch.
 
+[2.0.14]: https://github.com/pnguyen215/shell/compare/v2.0.13...v2.0.14
 [2.0.13]: https://github.com/pnguyen215/shell/compare/v2.0.12...v2.0.13
 [2.0.12]: https://github.com/pnguyen215/shell/compare/v2.0.11...v2.0.12
 [2.0.11]: https://github.com/pnguyen215/shell/compare/v2.0.10...v2.0.11
