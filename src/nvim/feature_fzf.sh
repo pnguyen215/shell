@@ -85,6 +85,9 @@ shell::nvim::feature::fzf() {
 				printf 'Group: %s\nDefault: %s\n' "$g" "$(_shell::nvim::rec_field "$rec" 5)"
 				[ -n "$req" ] && printf 'Needs: %s\n' "$(printf '%s' "$req" | tr ',' ' ')"
 				[ -n "$plugins" ] && printf 'Plugins: %s\n' "$(printf '%s' "$plugins" | tr ',' ' ')"
+				[ -n "$(_shell::nvim::rec_field "$rec" 14)" ] && printf 'Toolchain: %s (missing here: %s)\n' "$(_shell::nvim::rec_field "$rec" 14 | tr ',' ' ')" "$(_shell::nvim::feature_missing "$rec" | tr '\n' ' ' | sed 's/ $//; s/^$/none/')"
+				[ -n "$(_shell::nvim::rec_field "$rec" 15)" ] && printf 'Hint: %s\n' "$(_shell::nvim::rec_field "$rec" 15)"
+				[ -n "$(_shell::nvim::rec_field "$rec" 13)" ] && printf 'Keys:\n%s\n' "$(_shell::nvim::rec_field "$rec" 13 | tr ';' '\n' | sed 's/^/  /')"
 				printf '\nEnter flips it. Without the menu: shell::nvim::feature::toggle %s\n' "$key"
 			} >"$work/$key"
 			rows="$rows
