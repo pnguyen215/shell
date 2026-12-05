@@ -54,34 +54,34 @@ Archives are `.tar.gz` files in `~/.shell-config/backup/nvim` (directory mode 70
 
 ### Environment
 
-| Function | What it does |
-| --- | --- |
+| Function                              | What it does                                                                                                                                                                                  |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `env::check [--missing] [--optional]` | Report required tools (`git`, `curl`, a C compiler, `make`, `rg`, `fd`, `node`, `python3`, a clipboard tool) and optional ones (`lazygit`, `fzf`); exit 3 when something required is missing. |
-| `env::install [--optional]` | Install the missing ones with the detected package manager. |
-| `env::font` | Warn when no Nerd Font is installed (icons need one). |
+| `env::install [--optional]`           | Install the missing ones with the detected package manager.                                                                                                                                   |
+| `env::font`                           | Warn when no Nerd Font is installed (icons need one).                                                                                                                                         |
 
 ### Install and versions
 
-| Function | What it does |
-| --- | --- |
+| Function                                                                                                                         | What it does                                                                                                                                                                                                                                                                                                           |
+| -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `install [stable\|nightly\|vX.Y.Z] [--channel] [--version] [--method auto\|tarball\|package] [--prefix] [--no-verify] [--force]` | Download the release tarball, verify its SHA-256, unpack it next to the others and switch `current` with one rename. The new binary must run (`--version`) or the old link is restored. Already-active targets are a no-op. A package manager is the fallback for `stable` only; a checksum mismatch never falls back. |
-| `upgrade [version]` | `install` that only acts when something newer exists (nightly is compared by checksum). |
-| `rollback` | Return to the version active before the last install, upgrade or rollback. |
-| `versions [--remote]` | List unpacked versions, marking the active and previous ones; `--remote` lists release tags. |
+| `upgrade [version]`                                                                                                              | `install` that only acts when something newer exists (nightly is compared by checksum).                                                                                                                                                                                                                                |
+| `rollback`                                                                                                                       | Return to the version active before the last install, upgrade or rollback.                                                                                                                                                                                                                                             |
+| `versions [--remote]`                                                                                                            | List unpacked versions, marking the active and previous ones; `--remote` lists release tags.                                                                                                                                                                                                                           |
 
 Layout: `<prefix>/share/shell-nvim/versions/<tag>`, a `current` symlink, a `previous` file and `<prefix>/bin/nvim` linking to `current/bin/nvim`. Downgrading is `install v0.10.4`. The minimum supported version for the starter config is 0.11.0.
 
 ### Profiles
 
-| Function | What it does |
-| --- | --- |
-| `profile::create <name> [--preset] [--force]` | Create the profile directory, optionally with a starter config. An existing profile is refused; `--force` archives it first. |
-| `profile::list [--names]` / `profile::current [--appname]` | Show profiles / the active one. |
-| `profile::switch <name>` | Make a profile active and export `NVIM_APPNAME` in this shell. |
+| Function                                                      | What it does                                                                                                                                                           |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `profile::create <name> [--preset] [--force]`                 | Create the profile directory, optionally with a starter config. An existing profile is refused; `--force` archives it first.                                           |
+| `profile::list [--names]` / `profile::current [--appname]`    | Show profiles / the active one.                                                                                                                                        |
+| `profile::switch <name>`                                      | Make a profile active and export `NVIM_APPNAME` in this shell.                                                                                                         |
 | `profile::clone <url> [name] [--branch B] [--full] [--force]` | Clone a config repository (a branch or tag with `--branch`; shallow unless `--full`). Only `https`, `ssh`, `git@host:path`, `file://` and absolute paths are accepted. |
-| `profile::rename <old> <new> [--force]` | Move config, data, state and cache together; undone if a step fails. |
-| `profile::delete <name> [--no-backup]` | Remove all four directories after archiving the config. |
-| `profile::alias [--print]` | Generate an aliases file; your shell profile is never edited. |
+| `profile::rename <old> <new> [--force]`                       | Move config, data, state and cache together; undone if a step fails.                                                                                                   |
+| `profile::delete <name> [--no-backup]`                        | Remove all four directories after archiving the config.                                                                                                                |
+| `profile::alias [--print]`                                    | Generate an aliases file; your shell profile is never edited.                                                                                                          |
 
 ### Starter config
 
@@ -89,28 +89,28 @@ Layout: `<prefix>/share/shell-nvim/versions/<tag>`, a `current` symlink, a `prev
 
 ### Tools (Mason)
 
-| Function | What it does |
-| --- | --- |
-| `tools::list [--lang L] [--no-file] [--langs]` | Show the packages that would be installed: the language presets plus the profile's `mason-tools.txt`. |
-| `tools::add <package>...` | Append packages to `mason-tools.txt` (names are validated). |
+| Function                                                      | What it does                                                                                                                                     |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tools::list [--lang L] [--no-file] [--langs]`                | Show the packages that would be installed: the language presets plus the profile's `mason-tools.txt`.                                            |
+| `tools::add <package>...`                                     | Append packages to `mason-tools.txt` (names are validated).                                                                                      |
 | `tools::sync [--lang L] [--only P] [--no-file] [--timeout S]` | Install them in a headless Neovim. Presets: `lua shell python go js rust java c web yaml docker markdown` (see `tools::list --langs`), or `all`. |
 
 ### Plugins (lazy.nvim)
 
-| Function | What it does |
-| --- | --- |
-| `plugin::sync` / `plugin::update` | Install and clean / update to the latest; the lockfile is snapshotted first (`--no-snapshot` to skip). |
-| `plugin::restore` | Install exactly what the lockfile pins. |
-| `plugin::clean` / `plugin::list` | Remove unused plugins / list installed ones with their commits. |
-| `plugin::snapshot [--label L]`, `snapshot::list`, `snapshot::restore [id\|latest] [--apply]` | Save, list and put back lockfile snapshots. |
+| Function                                                                                     | What it does                                                                                           |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `plugin::sync` / `plugin::update`                                                            | Install and clean / update to the latest; the lockfile is snapshotted first (`--no-snapshot` to skip). |
+| `plugin::restore`                                                                            | Install exactly what the lockfile pins.                                                                |
+| `plugin::clean` / `plugin::list`                                                             | Remove unused plugins / list installed ones with their commits.                                        |
+| `plugin::snapshot [--label L]`, `snapshot::list`, `snapshot::restore [id\|latest] [--apply]` | Save, list and put back lockfile snapshots.                                                            |
 
 ### Health
 
-| Function | What it does |
-| --- | --- |
-| `health::check [--strict] [--out FILE]` | Run `:checkhealth` headlessly and summarise errors and warnings (exit 1 on errors; warnings too with `--strict`). |
+| Function                                                                          | What it does                                                                                                                  |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `health::check [--strict] [--out FILE]`                                           | Run `:checkhealth` headlessly and summarise errors and warnings (exit 1 on errors; warnings too with `--strict`).             |
 | `health::startup [--runs N] [--threshold MS] [--tolerance PCT] [--save-baseline]` | Median startup time over N runs; fails above the threshold or when slower than the saved baseline by more than the tolerance. |
-| `info [--short]` | Versions, paths, profiles, plugin and package counts. |
+| `info [--short]`                                                                  | Versions, paths, profiles, plugin and package counts.                                                                         |
 
 ### Backup
 
@@ -118,11 +118,11 @@ Layout: `<prefix>/share/shell-nvim/versions/<tag>`, a `current` symlink, a `prev
 
 ### Uninstall
 
-| Function | What it does |
-| --- | --- |
-| `uninstall::binary [--purge] [--prefix]` | Remove the `nvim` link and the `current`/`previous` pointers; `--purge` also deletes the unpacked versions. A `nvim` that is not a symlink into the toolkit is never touched. |
-| `uninstall::profile <name>` | Same as `profile::delete`. |
-| `uninstall::clean [--profile P \| --all] [--what cache,state,data]` | Remove disposable files (cache and state by default). The config is never removed here. |
+| Function                                                            | What it does                                                                                                                                                                  |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `uninstall::binary [--purge] [--prefix]`                            | Remove the `nvim` link and the `current`/`previous` pointers; `--purge` also deletes the unpacked versions. A `nvim` that is not a symlink into the toolkit is never touched. |
+| `uninstall::profile <name>`                                         | Same as `profile::delete`.                                                                                                                                                    |
+| `uninstall::clean [--profile P \| --all] [--what cache,state,data]` | Remove disposable files (cache and state by default). The config is never removed here.                                                                                       |
 
 ### Orchestrator
 
@@ -132,21 +132,21 @@ Layout: `<prefix>/share/shell-nvim/versions/<tag>`, a `current` symlink, a `prev
 
 Set before sourcing the library, or in your environment. All have defaults.
 
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `SHELL_NVIM_PREFIX` | `~/.local` | Install prefix; `bin/` and `share/shell-nvim/` live under it. |
-| `SHELL_NVIM_HOME` / `SHELL_NVIM_BIN_DIR` | under the prefix | Override the two locations separately. |
-| `SHELL_NVIM_CHANNEL` | `stable` | Default channel for `install` and `upgrade`. |
-| `SHELL_NVIM_MIN_VERSION` | `0.11.0` | Oldest version the starter config supports. |
-| `SHELL_NVIM_STATE_DIR` | `~/.shell-config/nvim` | Active profile, aliases file, startup baselines, snapshots. |
-| `SHELL_NVIM_BACKUP_DIR` | `~/.shell-config/backup/nvim` | Where archives go. |
-| `SHELL_NVIM_DEFAULT_PROFILE` / `SHELL_NVIM_APPNAME_PREFIX` | `default` / `nvim-` | Profile naming. |
-| `SHELL_NVIM_PRESET` / `SHELL_NVIM_PICKER` | `standard` / `telescope` | Scaffold defaults. |
-| `SHELL_NVIM_TOOLS_LANGS` | `lua shell` | Default Mason language presets. |
-| `SHELL_NVIM_STARTUP_RUNS` / `SHELL_NVIM_STARTUP_TOLERANCE` | `5` / `20` | Startup measurement defaults. |
-| `SHELL_NVIM_HEADLESS_TIMEOUT` / `SHELL_NVIM_TOOLS_TIMEOUT` | `600` / `900` | Seconds a headless Neovim may run. |
-| `SHELL_NVIM_ASSUME_YES=1` | unset | Treat every confirmation as yes (for scripts). |
-| `SHELL_NVIM_QUIET=1` | unset | Same as `-q` everywhere. |
+| Variable                                                   | Default                       | Meaning                                                       |
+| ---------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------- |
+| `SHELL_NVIM_PREFIX`                                        | `~/.local`                    | Install prefix; `bin/` and `share/shell-nvim/` live under it. |
+| `SHELL_NVIM_HOME` / `SHELL_NVIM_BIN_DIR`                   | under the prefix              | Override the two locations separately.                        |
+| `SHELL_NVIM_CHANNEL`                                       | `stable`                      | Default channel for `install` and `upgrade`.                  |
+| `SHELL_NVIM_MIN_VERSION`                                   | `0.11.0`                      | Oldest version the starter config supports.                   |
+| `SHELL_NVIM_STATE_DIR`                                     | `~/.shell-config/nvim`        | Active profile, aliases file, startup baselines, snapshots.   |
+| `SHELL_NVIM_BACKUP_DIR`                                    | `~/.shell-config/backup/nvim` | Where archives go.                                            |
+| `SHELL_NVIM_DEFAULT_PROFILE` / `SHELL_NVIM_APPNAME_PREFIX` | `default` / `nvim-`           | Profile naming.                                               |
+| `SHELL_NVIM_PRESET` / `SHELL_NVIM_PICKER`                  | `standard` / `telescope`      | Scaffold defaults.                                            |
+| `SHELL_NVIM_TOOLS_LANGS`                                   | `lua shell`                   | Default Mason language presets.                               |
+| `SHELL_NVIM_STARTUP_RUNS` / `SHELL_NVIM_STARTUP_TOLERANCE` | `5` / `20`                    | Startup measurement defaults.                                 |
+| `SHELL_NVIM_HEADLESS_TIMEOUT` / `SHELL_NVIM_TOOLS_TIMEOUT` | `600` / `900`                 | Seconds a headless Neovim may run.                            |
+| `SHELL_NVIM_ASSUME_YES=1`                                  | unset                         | Treat every confirmation as yes (for scripts).                |
+| `SHELL_NVIM_QUIET=1`                                       | unset                         | Same as `-q` everywhere.                                      |
 
 XDG variables (`XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`, `XDG_CACHE_HOME`) are honoured when Neovim's directories are located.
 
