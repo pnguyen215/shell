@@ -1,0 +1,21 @@
+# Keymap profile: default. One action per line, tab separated:
+#   action  modes  key  fallback  limit  requires  description
+# key       the IDE key (<> notation); "-" when this profile has none
+# fallback  a working key for terminals that do not deliver `key`; "=<keys>" documents a key that already exists elsewhere and is not mapped again; "-" none
+# limit     -  delivered by terminals;  shift  Ctrl+Shift combos;  cmd  Cmd/Super keys;  tab  Ctrl+Tab;  alt  needs Option/Alt as Meta (macOS Terminal, iTerm);  ctrl  collides with a terminal control code
+# requires  the feature that owns the action ("-": any), the action is mapped only while it is on
+type_definition	n	gy	-	-	nav.goto	Go to the type definition
+signature_help	n	gK	-	-	nav.goto	Show the signature of the call under the cursor
+references_list	n	<leader>cR	-	-	nav.calls	References in a list with preview
+incoming_calls	n	<leader>ci	-	-	nav.calls	Incoming calls: who calls this function
+outgoing_calls	n	<leader>co	-	-	nav.calls	Outgoing calls: what this function calls
+git_history_repo	n	<leader>gl	-	-	gitview.history	Git: history of the repository (fzf)
+git_history_file	n	<leader>gf	-	-	gitview.history	Git: history of this file (fzf)
+git_history_lines	v	<leader>gl	-	-	gitview.history	Git: history of the selected lines (fzf)
+git_blame_line	n	<leader>gm	-	-	gitview.blame	Git: who changed this line (popup)
+git_blame_toggle	n	<leader>gB	-	-	gitview.blame	Git: blame the whole file (toggle)
+git_blame_browse	n	<leader>go	-	-	gitview.blame	Git: open the commit of this line
+git_graph	n	<leader>gG	-	-	gitview.graph	Git: commit graph
+git_diff_head	n	<leader>gd	-	-	gitview.diff	Git: diff of this file against HEAD
+git_diff_rev	n	<leader>gD	-	-	gitview.diff	Git: diff of this file against a revision
+git_commit_detail	n	<leader>gc	-	-	gitview.diff	Git: details of a commit (files and diffs)
