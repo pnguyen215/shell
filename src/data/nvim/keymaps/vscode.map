@@ -1,0 +1,47 @@
+# Keymap profile: vscode. One action per line, tab separated:
+#   action  modes  key  fallback  limit  requires  description
+# key       the IDE key (<> notation); "-" when this profile has none
+# fallback  a working key for terminals that do not deliver `key`; "=<keys>" documents a key that already exists elsewhere and is not mapped again; "-" none
+# limit     -  delivered by terminals;  shift  Ctrl+Shift combos;  cmd  Cmd/Super keys;  tab  Ctrl+Tab;  alt  needs Option/Alt as Meta (macOS Terminal, iTerm);  ctrl  collides with a terminal control code
+# requires  the feature that owns the action ("-": any), the action is mapped only while it is on
+goto_file	n	<C-p>	=<leader>ff	-	-	Go to file
+goto_symbol	n	<C-S-o>	<leader>so	shift	-	Go to symbol in this file
+find_in_files	n	<C-S-f>	<leader>sf	shift	-	Find in files
+find_replace	n	<C-S-h>	<leader>sr	shift	-	Find and replace
+goto_definition	n	<C-]>	=gd	-	-	Go to definition
+type_definition	n	-	gy	-	nav.goto	Go to the type definition
+implementation	n	<C-F12>	=gi	shift	nav.goto	Go to implementations
+find_references	n	<S-F12>	=gr	shift	-	Find references
+signature_help	n	<C-S-Space>	gK	shift	nav.goto	Parameter hints
+rename	n	<F2>	=<leader>rn	-	-	Rename symbol
+code_action	n	<C-.>	=<leader>ca	ctrl	-	Code action / quick fix
+format	n	<S-A-f>	=<leader>cf	alt	-	Format the document
+hover	n	-	=K	-	nav.hover	Show hover documentation
+comment_toggle	nv	<C-/>	<leader>/	ctrl	-	Toggle line comment (Ctrl+/ arrives as Ctrl+_ in most terminals; both are mapped)
+move_line_up	nv	<A-k>	<leader>mk	alt	-	Move line up
+move_line_down	nv	<A-j>	<leader>mj	alt	-	Move line down
+duplicate_line	nv	<A-S-j>	<leader>dl	alt	-	Duplicate line
+multicursor	nv	<A-d>	<leader>mc	alt	-	Select the next occurrence and edit it (cgn, then . repeats)
+toggle_tree	n	<C-b>	=<leader>E	-	ide.tree	Toggle the file tree
+toggle_terminal	n	<C-`>	=<C-\>	ctrl	ide.terminal	Toggle the terminal panel
+next_buffer	n	<C-PageDown>	<A-l>	tab	-	Next buffer (tab)
+prev_buffer	n	<C-PageUp>	<A-h>	tab	-	Previous buffer (tab)
+close_buffer	n	<A-w>	=<leader>bd	alt	-	Close the buffer
+recent_project	n	<C-A-r>	<leader>pp	alt	-	Open a recent project (changes the directory)
+incoming_calls	n	-	<leader>ci	-	nav.calls	Incoming calls
+outgoing_calls	n	-	<leader>co	-	nav.calls	Outgoing calls
+references_list	n	-	<leader>cR	-	nav.calls	References in a list
+focus_left	n	-	=<C-h>	-	-	Focus the window on the left
+focus_down	n	-	=<C-j>	-	-	Focus the window below
+focus_up	n	-	=<C-k>	-	-	Focus the window above
+focus_right	n	-	=<C-l>	-	-	Focus the window on the right
+git_history_repo	n	<leader>gl	-	-	gitview.history	Git: history of the repository (fzf)
+git_history_file	n	<leader>gf	-	-	gitview.history	Git: history of this file (fzf)
+git_history_lines	v	<leader>gl	-	-	gitview.history	Git: history of the selected lines (fzf)
+git_blame_line	n	<leader>gm	-	-	gitview.blame	Git: who changed this line (popup)
+git_blame_toggle	n	<leader>gB	-	-	gitview.blame	Git: blame the whole file (toggle)
+git_blame_browse	n	<leader>go	-	-	gitview.blame	Git: open the commit of this line
+git_graph	n	<leader>gG	-	-	gitview.graph	Git: commit graph
+git_diff_head	n	<leader>gd	-	-	gitview.diff	Git: diff of this file against HEAD
+git_diff_rev	n	<leader>gD	-	-	gitview.diff	Git: diff of this file against a revision
+git_commit_detail	n	<leader>gc	-	-	gitview.diff	Git: details of a commit (files and diffs)

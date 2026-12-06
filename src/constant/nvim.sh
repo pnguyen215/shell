@@ -44,14 +44,16 @@ SHELL_NVIM_STARTUP_DIR="$SHELL_NVIM_STATE_DIR/startup"
 : "${SHELL_NVIM_IDE_DIR:=$SHELL_NVIM_STATE_DIR/ide}"
 SHELL_NVIM_IDE_PROJECTS_FILE="$SHELL_NVIM_IDE_DIR/projects.conf"
 SHELL_NVIM_IDE_RECENT_FILE="$SHELL_NVIM_IDE_DIR/recent"
+SHELL_NVIM_IDE_LIMITS_FILE="$SHELL_NVIM_IDE_DIR/limits.conf"
+SHELL_NVIM_IDE_ALIASES_FILE="$SHELL_NVIM_IDE_DIR/aliases.sh"
 SHELL_NVIM_IDE_SESSION_DIR="$SHELL_NVIM_IDE_DIR/sessions"
 # Preset used until a profile chooses one: minimal | standard | full.
 : "${SHELL_NVIM_IDE_PRESET:=standard}"
 # Components of each IDE preset (registry feature keys). Applying a preset enables its members and switches the other
 # ide.* features off; ui.statusline and tools.git are shared with the starter config and are only ever switched on.
 SHELL_NVIM_IDE_PRESET_MINIMAL="ide.tree ui.statusline"
-SHELL_NVIM_IDE_PRESET_STANDARD="$SHELL_NVIM_IDE_PRESET_MINIMAL ide.terminal ide.buffers ide.sessions"
-SHELL_NVIM_IDE_PRESET_FULL="$SHELL_NVIM_IDE_PRESET_STANDARD ide.diagnostics ide.root tools.git"
+SHELL_NVIM_IDE_PRESET_STANDARD="$SHELL_NVIM_IDE_PRESET_MINIMAL ide.terminal ide.buffers ide.sessions nav.goto nav.hover perf.bigfile"
+SHELL_NVIM_IDE_PRESET_FULL="$SHELL_NVIM_IDE_PRESET_STANDARD ide.diagnostics ide.root tools.git nav.calls gitview.history gitview.blame gitview.graph gitview.diff perf.memory"
 # Extra project roots, separated by colons (read only; `project::register` manages the generated list).
 : "${SHELL_NVIM_PROJECT_ROOTS:=}"
 # Recent projects kept.

@@ -170,7 +170,8 @@ _shell::nvim::backup_one() {
 	else
 		outdir="${dest%/*}"
 	fi
-	local -a excl=()
+	# The registry lock of shell::nvim::project::register is transient state: never archived.
+	local -a excl=("--exclude=.lock")
 	if [ "${secrets:-false}" != "true" ]; then
 		while IFS= read -r p; do
 			[ -n "$p" ] && excl+=("--exclude=$p")

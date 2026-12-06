@@ -43,6 +43,9 @@ _shell::nvim::ide_preset_keys() {
 #
 _shell::nvim::ide_components() {
 	_shell::nvim::preset_keys ide
+	_shell::nvim::preset_keys nav
+	_shell::nvim::preset_keys gitview
+	_shell::nvim::preset_keys perf
 	printf '%s\n' ui.statusline tools.git
 }
 
@@ -106,6 +109,7 @@ _shell::nvim::ide_lua_write() {
 	for key in $(_shell::nvim::preset_keys ide); do
 		_shell::nvim::feature_effective "$profile" "$key" && active="yes"
 	done
+	[ -n "$active" ] || { _shell::nvim::ide_runtime_active "$profile" && active="yes"; }
 	[ -n "$active" ] || return 0
 	app="$(_shell::nvim::appname "$profile")" || return "$RETURN_INVALID"
 	dir="$SHELL_NVIM_IDE_SESSION_DIR/$app"
@@ -121,8 +125,14 @@ _shell::nvim::ide_lua_write() {
 return {"
 	[ -z "$dir" ] || content="$content
   session_dir = \"$dir\","
+	local lib="$SHELL_SRC_DIR/shell.sh"
+	case "$lib" in *[\"\\]* | *"
+"*) lib="" ;; esac
+	[ -z "$lib" ] || content="$content
+  lib = \"$lib\","
 	content="$content
   root_markers = { ${markers%, } },
+$(_shell::nvim::limits_lua)
 }"
 	_shell::nvim::write_managed "$cfg/lua/shell_managed/ide.lua" "$content" || rc=$?
 	[ "$rc" -eq 0 ] || [ "$rc" -eq "$RETURN_EXISTS" ] || return "$rc"
@@ -268,7 +278,7 @@ shell::nvim::ide::apply() {
 	while IFS= read -r line; do [ -n "$line" ] && on_args+=("$line"); done <<EOF
 $members
 EOF
-	for key in $(_shell::nvim::preset_keys ide); do
+	for key in $(_shell::nvim::preset_keys ide) $(_shell::nvim::preset_keys nav) $(_shell::nvim::preset_keys gitview) $(_shell::nvim::preset_keys perf); do
 		printf '%s\n' "$members" | grep -qx "$key" && continue
 		rec="$(_shell::nvim::feature_record "$key")" || continue
 		[ "$(_shell::nvim::flag_state "$profile" "$key" "$rec")" = "on" ] && off_args+=("$key")

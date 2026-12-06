@@ -60,6 +60,7 @@ EOF
 	done <<EOF
 $(_shell::nvim::registry feature)
 EOF
+	_shell::nvim::keymap_profile_lines "$profile"
 	cfg="$(_shell::nvim::profile_dir "$profile" config 2>/dev/null)" || return 0
 	[ -f "$cfg/lua/core/keymaps.lua" ] || return 0
 	sed -n 's/^[[:space:]]*map([[:space:]]*"\([nvxsoict]*\)"[[:space:]]*,[[:space:]]*"\([^"]*\)".*/\1\t\2/p' "$cfg/lua/core/keymaps.lua" |
