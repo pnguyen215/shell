@@ -216,4 +216,17 @@ reset_state
 t_rc "--pick with nothing registered" 8 shell::nvim::project::unregister --pick
 unset FAKE_FZF_PICKS
 
+# --- case-insensitive volumes (the macOS default): another spelling of the case is the same folder -------------------------------
+reset_state
+mkdir -p "$HOME/Case Dir/.git"
+if [ -d "$HOME/case dir" ]; then
+	shell::nvim::project::register -q "$HOME/Case Dir"
+	shell::nvim::project::register -q "$HOME/case dir"
+	t_eq "case-insensitive volume: two spellings of the case are one root" "1" "$(count "$PF")"
+	t_rc "case-insensitive volume: unregister finds it by the other spelling" 0 shell::nvim::project::unregister -q -y "$HOME/CASE DIR"
+	t_eq "case-insensitive volume: nothing left" "0" "$(count "$PF")"
+else
+	printf 'note: this volume is case sensitive, the case-insensitive checks do not apply here\n'
+fi
+
 t_done

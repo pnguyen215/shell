@@ -29,7 +29,7 @@ _shell::nvim::project_abs() {
 	"~" | "~/"*) p="$HOME${p#"~"}" ;;
 	esac
 	[ -n "$p" ] && [ -d "$p" ] || return "$RETURN_NOT_FOUND"
-	(cd "$p" 2>/dev/null && pwd -P) || return "$RETURN_NOT_FOUND"
+	_shell::nvim::project_key "$p" || return "$RETURN_NOT_FOUND"
 }
 
 # @internal
@@ -125,7 +125,7 @@ _shell::nvim::project_candidates() {
 #   key="$(_shell::nvim::project_key "$HOME/old/app/")"
 #
 _shell::nvim::project_key() {
-	local p="${1-}" dir base
+	local p="${1-}" dir base abs line
 	# shellcheck disable=SC2088  # the literal ~ of an argument that arrived quoted
 	case "$p" in
 	"~" | "~/"*) p="$HOME${p#"~"}" ;;
@@ -133,7 +133,22 @@ _shell::nvim::project_key() {
 	while [ "${#p}" -gt 1 ] && [ "${p%/}" != "$p" ]; do p="${p%/}"; done
 	[ -n "$p" ] || return "$RETURN_INVALID"
 	if [ -d "$p" ]; then
-		(cd "$p" 2>/dev/null && pwd -P) && return 0
+		abs="$(cd "$p" 2>/dev/null && pwd -P)" || abs=""
+		if [ -n "$abs" ]; then
+			# Case-insensitive volumes (the macOS default) keep the case that was typed, so `Code` and `code` differ as text
+			# and are the same folder: reuse the spelling that is already registered (`-ef` compares the folder itself).
+			if [ -f "$SHELL_NVIM_IDE_PROJECTS_FILE" ]; then
+				while IFS= read -r line; do
+					[ -n "$line" ] || continue
+					if [ "$line" != "$abs" ] && [ -d "$line" ] && [ "$line" -ef "$abs" ]; then
+						printf '%s\n' "$line"
+						return 0
+					fi
+				done <<<"$(_shell::nvim::project_entries "$SHELL_NVIM_IDE_PROJECTS_FILE")"
+			fi
+			printf '%s\n' "$abs"
+			return 0
+		fi
 	fi
 	case "$p" in
 	/*) ;;

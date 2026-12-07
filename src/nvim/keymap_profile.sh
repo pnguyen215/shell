@@ -42,7 +42,7 @@ _shell::nvim::keymap_profiles() {
 #
 _shell::nvim::keymap_rows() {
 	local f="$SHELL_NVIM_TEMPLATE_DIR/keymaps/${1-}.map"
-	case "${1-}" in "" | *[!a-z0-9_-]*) return "$RETURN_NOT_FOUND" ;; esac
+	case "${1-}" in "" | *[![:lower:][:digit:]_-]*) return "$RETURN_NOT_FOUND" ;; esac
 	[ -f "$f" ] || return "$RETURN_NOT_FOUND"
 	sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' "$f"
 }

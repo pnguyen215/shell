@@ -35,7 +35,7 @@ _shell::nvim::menu_valid_run() {
 	*) return 1 ;;
 	esac
 	case "$1" in
-	*[!a-z0-9_:]*) return 1 ;;
+	*[![:lower:][:digit:]_:]*) return 1 ;;
 	esac
 	type "$1" >/dev/null 2>&1
 }

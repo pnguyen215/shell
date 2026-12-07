@@ -110,6 +110,30 @@ local function terminals(hidden_only)
   return list
 end
 
+-- A terminal is released only when nothing is running in it: its job has ended, or its shell sits at the prompt with no child
+-- process. A terminal owned by the toggle plugin (filetype toggleterm) is never released, the plugin keeps its own state.
+local SHELLS = { sh = true, bash = true, zsh = true, dash = true, ksh = true, fish = true, tcsh = true, csh = true, nu = true, pwsh = true }
+local function terminal_idle(b)
+  if vim.bo[b].filetype == "toggleterm" then return false end
+  local job = vim.b[b].terminal_job_id
+  if not job or job <= 0 or vim.fn.jobwait({ job }, 0)[1] ~= -1 then return true end
+  local ok, pid = pcall(vim.fn.jobpid, job)
+  if not ok then return false end
+  -- a command started directly (`:terminal sleep 30`) is the job itself, so the process must be a shell without children
+  local proc = vim.api.nvim_get_proc(pid)
+  local name = proc and proc.name and proc.name:gsub("^%-", "") or ""
+  if not SHELLS[name] then return false end
+  return #vim.api.nvim_get_proc_children(pid) == 0
+end
+
+local function idle_terminals()
+  local list = {}
+  for _, b in ipairs(terminals(true)) do
+    if terminal_idle(b) then list[#list + 1] = b end
+  end
+  return list
+end
+
 local function close_buf(b) pcall(vim.api.nvim_buf_delete, b, { force = true }) end
 
 -- Close hidden buffers idle for too long, and the oldest ones beyond the cap. Returns how many were closed.
@@ -203,7 +227,7 @@ function M.clean()
   local b = M.trim_buffers(true)
   local l = M.trim_lsp(true)
   local t = 0
-  for _, tb in ipairs(terminals(true)) do
+  for _, tb in ipairs(idle_terminals()) do
     close_buf(tb)
     t = t + 1
   end
@@ -237,7 +261,7 @@ function M.memory_enable()
         local all = terminals(false)
         local over = #all - lim("max_terminals", 3)
         if over <= 0 then return end
-        local hidden = terminals(true)
+        local hidden = idle_terminals()
         local closed = 0
         for _, tb in ipairs(hidden) do
           if closed >= over then break end
