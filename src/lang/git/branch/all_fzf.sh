@@ -34,7 +34,7 @@ shell::git::branch::all::fzf() {
 
 	# Refresh remote-tracking refs so sync status reflects the current remote state.
 	shell::logger::info "Fetching remote refs to determine sync status..."
-	git fetch --all --quiet 2>/dev/null
+	git fetch --all --prune --quiet 2>/dev/null
 
 	# Drop worktree entries whose directories no longer exist; otherwise git
 	# refuses to delete their branches ("checked out at ...").
@@ -50,12 +50,12 @@ shell::git::branch::all::fzf() {
 	local -a local_branches
 	while IFS= read -r b; do
 		local_branches+=("$b")
-	done < <(git for-each-ref --format='%(refname:short)' refs/heads | grep -vxE 'master|developer')
+	done < <(git for-each-ref --format='%(refname:short)' refs/heads)
 
 	local -a remote_branches
 	while IFS= read -r b; do
 		remote_branches+=("$b")
-	done < <(git branch -r | grep 'origin/' | grep -v 'HEAD' | sed 's|^[[:space:]]*origin/||' | grep -vxE 'master|developer')
+	done < <(git ls-remote --heads origin 2>/dev/null | sed 's|.*refs/heads/||')
 
 	# ---------------------------------------------------------------------------
 	# Build display lines.
