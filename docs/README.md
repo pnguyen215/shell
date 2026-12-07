@@ -17,6 +17,7 @@
 - [markdown.md](features/markdown.md) — `shell::markdown::*`: Markdown, Telegram MarkdownV2 and plain-text builder
 - [nvim.md](features/nvim.md) — `shell::nvim::*`: install and manage Neovim: versions with rollback, profiles (`NVIM_APPNAME`), starter Lua config, feature toggles, themes, language presets (Python, Go, Java, CSS, HTML, JavaScript, React, Bash, C/C++), search and replace presets, AI integration (Claude, OpenCode), an fzf control panel, Mason tools, plugins, health checks, backups with migration to a new laptop, uninstall and a one-command `setup`
 - [nvm.md](features/nvm.md) — `shell::nvm::*`
+- [screen.md](features/screen.md) — `shell::screen::*`: screenshots (full, region, window, monitor) on macOS, X11 and Wayland, a history index, terminal preview, resize, compress and annotation
 - [security.md](features/security.md) — `shell::security::*`: host inventory, threat hunting (processes, network, connections); evidence-based findings in text, JSON, Markdown and CSV
 - [skill-audit.md](features/skill-audit.md) — `shell::skill::audit::*`: Cloudflare's security-audit skill for Claude Code and OpenCode
 - [zsh.md](features/zsh.md) — `shell::zsh::*`: `shell::zsh::install` (wire the library into `~/.zshrc`), fzf pickers for history, processes, ssh hosts, bookmarks and worktrees, optional ZLE widgets

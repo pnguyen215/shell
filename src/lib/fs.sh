@@ -53,7 +53,7 @@ shell::fs::sed_inplace() {
 # @description Print one stat attribute of a file, portably.
 #   GNU `stat -c` (Linux) and BSD `stat -f` (macOS) use unrelated format
 #   strings; this hides the difference.
-# @arg $1 string Attribute: mode (octal, e.g. 644), perms (e.g. -rw-r--r--), size (bytes), mtime (YYYY-MM-DD HH:MM).
+# @arg $1 string Attribute: mode (octal, e.g. 644), perms (e.g. -rw-r--r--), size (bytes), mtime (YYYY-MM-DD HH:MM), epoch (modification time in seconds since 1970).
 # @arg $2 string File path.
 # @stdout The attribute value.
 # @exitcode 0 Success.
@@ -67,7 +67,7 @@ shell::fs::stat() {
 	local file="${2-}"
 
 	if [ -z "$attribute" ] || [ -z "$file" ]; then
-		shell::logger::error "Usage: shell::fs::stat <mode|perms|size|mtime> <file>"
+		shell::logger::error "Usage: shell::fs::stat <mode|perms|size|mtime|epoch> <file>"
 		return "$RETURN_INVALID"
 	fi
 	if [ ! -e "$file" ] && [ ! -L "$file" ]; then
@@ -89,6 +89,7 @@ shell::fs::stat() {
 		perms) stat -c '%A' "$file" ;;
 		size) stat -c '%s' "$file" ;;
 		mtime) stat -c '%y' "$file" | cut -c1-16 ;;
+		epoch) stat -c '%Y' "$file" ;;
 		*) return "$RETURN_INVALID" ;;
 		esac
 	else
@@ -97,6 +98,7 @@ shell::fs::stat() {
 		perms) stat -f '%Sp' "$file" ;;
 		size) stat -f '%z' "$file" ;;
 		mtime) stat -f '%Sm' -t '%Y-%m-%d %H:%M' "$file" ;;
+		epoch) stat -f '%m' "$file" ;;
 		*) return "$RETURN_INVALID" ;;
 		esac
 	fi

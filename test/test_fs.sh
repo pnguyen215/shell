@@ -6,6 +6,8 @@ shell::fs::mkdir --private "$HOME/priv" >/dev/null 2>&1
 t_eq "mkdir --private is 700" "700" "$(shell::fs::stat mode "$HOME/priv")"
 shell::fs::touch --private "$HOME/deep/er/secret.conf" >/dev/null 2>&1
 t_eq "touch --private file is 600" "600" "$(shell::fs::stat mode "$HOME/deep/er/secret.conf")"
+touch -t 202001020304 "$HOME/old.txt"
+t_eq "fs::stat epoch is seconds since 1970 (2020-01-02)" "1" "$(shell::fs::stat epoch "$HOME/old.txt" | awk '$1 > 1577800000 && $1 < 1578200000 { print 1 }')"
 shell::fs::touch "$HOME/plain.txt" >/dev/null 2>&1
 t_rc "touch keeps existing file" 0 test -f "$HOME/plain.txt"
 

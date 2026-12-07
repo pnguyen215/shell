@@ -44,7 +44,7 @@ if command -v zsh >/dev/null 2>&1; then for f in $src_files; do zsh -n "$f" 2>&1
 out="$(grep -rhoE '^(function )?_?shell::[A-Za-z0-9_:]+\(\)' $(find src -name '*.sh' ! -path src/shell.sh) | sed 's/^function //; s/()//' |
 	grep -vE '^_?shell::[a-z0-9_]+::[a-z0-9_:]+$')"
 [ -z "$out" ] && report naming ok || report naming fail "$out"
-out="$(grep -rnoE '^[A-Za-z_][A-Za-z0-9_]*\(\)' src --include=*.sh | grep -v 'shell::')"
+out="$(grep -rnoE '^[A-Za-z_][A-Za-z0-9_]*\(\)' src --include=*.sh --exclude-dir=data | grep -v 'shell::')"
 [ -z "$out" ] && report naming-global-funcs ok || report naming-global-funcs fail "$out"
 
 # shdoc
@@ -89,7 +89,8 @@ out="$(grep -nE '^[A-Z][A-Z0-9_]*=' $(find src -name '*.sh' ! -path 'src/constan
 [ -z "$out" ] && report constants ok || report constants fail "$out"
 
 # no exit in functions
-grep_fail no-exit '^[[:space:]]+exit[[:space:]]' "$src_files"
+# (src/data holds standalone POSIX scripts run in their own process, where exit is the right way to stop)
+grep_fail no-exit '^[[:space:]]+exit[[:space:]]' "$(printf '%s\n' "$src_files" | grep -v '^src/data/')"
 
 if command -v shellcheck >/dev/null 2>&1; then
 	out="$(shellcheck -x -S warning $files 2>&1 | grep -E '^(In |.*SC[0-9]+)' | head -20)"
