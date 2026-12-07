@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.16] - 2026-12-07
+
 ### Added
 
 - **`shell::screen::*`, a lazy-loaded screenshot module** (`docs/features/screen.md`): full screen,
@@ -21,6 +23,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `screen` is a module group (`SHELL_MODULE_GROUPS`), a doc group in `scripts/gen_docs.sh`, and
   `src/data/screen/preview.sh` is a standalone preview script for fzf. Upgrading needs no step:
   `upgrade.sh` swaps the tree, so the module arrives with it.
+- `shell::fs::stat` accepts `epoch` (modification time in seconds since 1970) on both GNU and
+  BSD/macOS `stat`, so callers such as the screenshot history no longer branch per platform.
+- New test coverage: `test/test_screen_annotate.sh`, `test/test_screen_capture.sh`,
+  `test/test_screen_config.sh`, `test/test_screen_detect.sh`, `test/test_screen_history.sh`,
+  `test/test_screen_image.sh`, `test/test_screen_post.sh`, `test/test_screen_preview.sh` and
+  `test/test_screen_upgrade.sh`, plus `test/support/screen_fakes.sh` for the capture backends.
+
+### Changed
+
+- `scripts/lint.sh` no longer reports global functions or `exit` calls under `src/data`, which holds
+  standalone scripts run in their own process (the screenshot fzf preview is one); the naming, shdoc
+  and constant checks still cover every other source file.
 
 ## [2.0.15] - 2026-12-07
 
@@ -234,6 +248,7 @@ adds on top of that pre-release.
 from` when no branch was given. File, search and regex scopes still walk every
   branch.
 
+[2.0.16]: https://github.com/pnguyen215/shell/compare/v2.0.15...v2.0.16
 [2.0.15]: https://github.com/pnguyen215/shell/compare/v2.0.14...v2.0.15
 [2.0.15-rc1]: https://github.com/pnguyen215/shell/compare/v2.0.14...v2.0.15-rc1
 [2.0.14]: https://github.com/pnguyen215/shell/compare/v2.0.13...v2.0.14
