@@ -9,204 +9,359 @@ local WARN = vim.log.levels.WARN
 
 -- True when a language server that can answer `method` is attached to the current buffer; says why not otherwise.
 local function lsp_ok(method)
-  if vim.b.shell_bigfile then
-    U.note("This is a large file: language features are off for it (perf.bigfile). Raise the limit with shell::nvim::ide::limits set perf.bigfile_mb <MB>.", WARN)
+    if vim.b.shell_bigfile then
+        U.note(
+            "This is a large file: language features are off for it (perf.bigfile). Raise the limit with shell::nvim::ide::limits set perf.bigfile_mb <MB>.",
+            WARN)
+        return false
+    end
+    if #vim.lsp.get_clients({
+        bufnr = 0,
+        method = method
+    }) > 0 then
+        return true
+    end
+    if #vim.lsp.get_clients({
+        bufnr = 0
+    }) > 0 then
+        U.note("The language server of this buffer does not support " .. method .. ".", WARN)
+    else
+        U.note(
+            "No language server is attached to this buffer: enable a lang.* feature, open a file of that language, then check :LspInfo.",
+            WARN)
+    end
     return false
-  end
-  if #vim.lsp.get_clients({ bufnr = 0, method = method }) > 0 then return true end
-  if #vim.lsp.get_clients({ bufnr = 0 }) > 0 then
-    U.note("The language server of this buffer does not support " .. method .. ".", WARN)
-  else
-    U.note("No language server is attached to this buffer: enable a lang.* feature, open a file of that language, then check :LspInfo.", WARN)
-  end
-  return false
 end
 M.lsp_ok = lsp_ok
 
 local function first_client(method)
-  return vim.lsp.get_clients({ bufnr = 0, method = method })[1]
+    return vim.lsp.get_clients({
+        bufnr = 0,
+        method = method
+    })[1]
 end
 
-function M.definition() if lsp_ok("textDocument/definition") then vim.lsp.buf.definition() end end
-function M.type_definition() if lsp_ok("textDocument/typeDefinition") then vim.lsp.buf.type_definition() end end
-function M.implementation() if lsp_ok("textDocument/implementation") then vim.lsp.buf.implementation() end end
-function M.signature_help() if lsp_ok("textDocument/signatureHelp") then vim.lsp.buf.signature_help() end end
-function M.rename() if lsp_ok("textDocument/rename") then vim.lsp.buf.rename() end end
-function M.code_action() if lsp_ok("textDocument/codeAction") then vim.lsp.buf.code_action() end end
+function M.definition()
+    if lsp_ok("textDocument/definition") then
+        vim.lsp.buf.definition()
+    end
+end
+function M.type_definition()
+    if lsp_ok("textDocument/typeDefinition") then
+        vim.lsp.buf.type_definition()
+    end
+end
+function M.implementation()
+    if lsp_ok("textDocument/implementation") then
+        vim.lsp.buf.implementation()
+    end
+end
+function M.signature_help()
+    if lsp_ok("textDocument/signatureHelp") then
+        vim.lsp.buf.signature_help()
+    end
+end
+function M.rename()
+    if lsp_ok("textDocument/rename") then
+        vim.lsp.buf.rename()
+    end
+end
+function M.code_action()
+    if lsp_ok("textDocument/codeAction") then
+        vim.lsp.buf.code_action()
+    end
+end
 
 -- Show quickfix-style items in the best list available: trouble, telescope, fzf-lua (all with a preview), else :copen.
 local function show_list(items, title)
-  vim.fn.setqflist({}, " ", { title = title, items = items })
-  if U.on("ide.diagnostics") and pcall(vim.cmd, "Trouble qflist open focus=true") then return end
-  local ok, tb = pcall(require, "telescope.builtin")
-  if ok and pcall(tb.quickfix) then return end
-  local ok2, fl = pcall(require, "fzf-lua")
-  if ok2 and pcall(fl.quickfix) then return end
-  vim.cmd("copen")
+    vim.fn.setqflist({}, " ", {
+        title = title,
+        items = items
+    })
+    if U.on("ide.diagnostics") and pcall(vim.cmd, "Trouble qflist open focus=true") then
+        return
+    end
+    local ok, tb = pcall(require, "telescope.builtin")
+    if ok and pcall(tb.quickfix) then
+        return
+    end
+    local ok2, fl = pcall(require, "fzf-lua")
+    if ok2 and pcall(fl.quickfix) then
+        return
+    end
+    vim.cmd("copen")
 end
 
 local function cap(items)
-  local max = U.num("nav", "max_items", 200)
-  if #items <= max then return items, false end
-  return vim.list_slice(items, 1, max), true
+    local max = U.num("nav", "max_items", 200)
+    if #items <= max then
+        return items, false
+    end
+    return vim.list_slice(items, 1, max), true
 end
 
 local token = 0
 
 -- All references of the symbol under the cursor, in a list with a preview (capped).
 function M.references()
-  if not lsp_ok("textDocument/references") then return end
-  vim.lsp.buf.references(nil, {
-    on_list = function(res)
-      local items, cut = cap(res.items)
-      if #items == 0 then return U.note("No references found.") end
-      show_list(items, "References: " .. (res.title or "") .. (cut and " (first " .. #items .. ")" or ""))
-    end,
-  })
+    if not lsp_ok("textDocument/references") then
+        return
+    end
+    vim.lsp.buf.references(nil, {
+        on_list = function(res)
+            local items, cut = cap(res.items)
+            if #items == 0 then
+                return U.note("No references found.")
+            end
+            show_list(items, "References: " .. (res.title or "") .. (cut and " (first " .. #items .. ")" or ""))
+        end
+    })
 end
 
 local function location_item(uri, range, text)
-  return { filename = vim.uri_to_fname(uri), lnum = range.start.line + 1, col = range.start.character + 1, text = text }
+    return {
+        filename = vim.uri_to_fname(uri),
+        lnum = range.start.line + 1,
+        col = range.start.character + 1,
+        text = text
+    }
 end
 
 -- Call hierarchy of the symbol under the cursor: direction is "incoming" (who calls it) or "outgoing" (what it calls).
 function M.calls(direction)
-  if not lsp_ok("textDocument/prepareCallHierarchy") then return end
-  local client = first_client("textDocument/prepareCallHierarchy")
-  local bufnr = vim.api.nvim_get_current_buf()
-  local params = vim.lsp.util.make_position_params(0, client.offset_encoding)
-  token = token + 1
-  local mine = token
-  client:request("textDocument/prepareCallHierarchy", params, function(err, roots)
-    if mine ~= token then return end
-    if err or not roots or #roots == 0 then return U.note("No function or method under the cursor.", WARN) end
-    local root = roots[1]
-    local method = direction == "incoming" and "callHierarchy/incomingCalls" or "callHierarchy/outgoingCalls"
-    client:request(method, { item = root }, function(err2, calls)
-      if mine ~= token then return end
-      if err2 or not calls or #calls == 0 then
-        return U.note((direction == "incoming" and "Nothing calls " or "Nothing is called by ") .. root.name .. ".")
-      end
-      local items = {}
-      for _, call in ipairs(calls) do
-        local target = direction == "incoming" and call.from or call.to
-        items[#items + 1] = location_item(target.uri, target.selectionRange, target.name .. (target.detail and ("  " .. target.detail) or ""))
-      end
-      local shown, cut = cap(items)
-      show_list(shown, (direction == "incoming" and "Incoming calls: " or "Outgoing calls: ") .. root.name .. (cut and (" (first " .. #shown .. " of " .. #items .. ")") or ""))
+    if not lsp_ok("textDocument/prepareCallHierarchy") then
+        return
+    end
+    local client = first_client("textDocument/prepareCallHierarchy")
+    local bufnr = vim.api.nvim_get_current_buf()
+    local params = vim.lsp.util.make_position_params(0, client.offset_encoding)
+    token = token + 1
+    local mine = token
+    client:request("textDocument/prepareCallHierarchy", params, function(err, roots)
+        if mine ~= token then
+            return
+        end
+        if err or not roots or #roots == 0 then
+            return U.note("No function or method under the cursor.", WARN)
+        end
+        local root = roots[1]
+        local method = direction == "incoming" and "callHierarchy/incomingCalls" or "callHierarchy/outgoingCalls"
+        client:request(method, {
+            item = root
+        }, function(err2, calls)
+            if mine ~= token then
+                return
+            end
+            if err2 or not calls or #calls == 0 then
+                return U.note((direction == "incoming" and "Nothing calls " or "Nothing is called by ") .. root.name ..
+                                  ".")
+            end
+            local items = {}
+            for _, call in ipairs(calls) do
+                local target = direction == "incoming" and call.from or call.to
+                items[#items + 1] = location_item(target.uri, target.selectionRange,
+                    target.name .. (target.detail and ("  " .. target.detail) or ""))
+            end
+            local shown, cut = cap(items)
+            show_list(shown, (direction == "incoming" and "Incoming calls: " or "Outgoing calls: ") .. root.name ..
+                (cut and (" (first " .. #shown .. " of " .. #items .. ")") or ""))
+        end, bufnr)
     end, bufnr)
-  end, bufnr)
 end
-function M.incoming_calls() M.calls("incoming") end
-function M.outgoing_calls() M.calls("outgoing") end
+function M.incoming_calls()
+    M.calls("incoming")
+end
+function M.outgoing_calls()
+    M.calls("outgoing")
+end
 
 -- Hover documentation (GoDoc, JavaDoc, docstrings, JSDoc, ...) in a floating window: press the key again to enter it,
 -- scroll with <C-d>/<C-u>, dismiss with q or <Esc>. One request at a time: a newer one cancels the older.
 local hover_token, hover_cancel = 0, nil
 
 local function show_hover(bufnr, params, client, opts)
-  hover_token = hover_token + 1
-  local mine = hover_token
-  if hover_cancel then pcall(hover_cancel); hover_cancel = nil end
-  local _, cancel = vim.lsp.buf_request(bufnr, "textDocument/hover", params, function(err, result)
-    if mine ~= hover_token then return end
-    hover_cancel = nil
-    if err or not result or not result.contents then
-      if opts.manual then U.note("No documentation under the cursor.") end
-      return
+    hover_token = hover_token + 1
+    local mine = hover_token
+    if hover_cancel then
+        pcall(hover_cancel);
+        hover_cancel = nil
     end
-    local lines = vim.lsp.util.convert_input_to_markdown_lines(result.contents)
-    lines = vim.split(table.concat(lines, "\n"), "\n", { plain = true })
-    while #lines > 0 and lines[#lines]:match("^%s*$") do lines[#lines] = nil end
-    if #lines == 0 then
-      if opts.manual then U.note("No documentation under the cursor.") end
-      return
-    end
-    local max = U.num("nav", "hover_max_lines", 60)
-    if #lines > max then
-      lines = vim.list_slice(lines, 1, max)
-      lines[#lines + 1] = "… (truncated: open the definition for the rest)"
-    end
-    local fbuf, fwin = vim.lsp.util.open_floating_preview(lines, "markdown", {
-      border = "rounded", focus_id = "shell_hover", focusable = true, focus = opts.focus ~= false,
-      max_width = U.num("nav", "hover_max_width", 100), max_height = U.num("nav", "hover_max_height", 30),
-    })
-    if fbuf then
-      vim.keymap.set("n", "q", "<cmd>close<cr>", { buffer = fbuf, silent = true, desc = "Close" })
-      vim.keymap.set("n", "<Esc>", "<cmd>close<cr>", { buffer = fbuf, silent = true, desc = "Close" })
-    end
-    M._hover_win = fwin
-  end)
-  hover_cancel = cancel
+    local _, cancel = vim.lsp.buf_request(bufnr, "textDocument/hover", params, function(err, result)
+        if mine ~= hover_token then
+            return
+        end
+        hover_cancel = nil
+        if err or not result or not result.contents then
+            if opts.manual then
+                U.note("No documentation under the cursor.")
+            end
+            return
+        end
+        local lines = vim.lsp.util.convert_input_to_markdown_lines(result.contents)
+        lines = vim.split(table.concat(lines, "\n"), "\n", {
+            plain = true
+        })
+        while #lines > 0 and lines[#lines]:match("^%s*$") do
+            lines[#lines] = nil
+        end
+        if #lines == 0 then
+            if opts.manual then
+                U.note("No documentation under the cursor.")
+            end
+            return
+        end
+        local max = U.num("nav", "hover_max_lines", 60)
+        if #lines > max then
+            lines = vim.list_slice(lines, 1, max)
+            lines[#lines + 1] = "… (truncated: open the definition for the rest)"
+        end
+        local fbuf, fwin = vim.lsp.util.open_floating_preview(lines, "markdown", {
+            border = "rounded",
+            focus_id = "shell_hover",
+            focusable = true,
+            focus = opts.focus ~= false,
+            max_width = U.num("nav", "hover_max_width", 100),
+            max_height = U.num("nav", "hover_max_height", 30)
+        })
+        if fbuf then
+            vim.keymap.set("n", "q", "<cmd>close<cr>", {
+                buffer = fbuf,
+                silent = true,
+                desc = "Close"
+            })
+            vim.keymap.set("n", "<Esc>", "<cmd>close<cr>", {
+                buffer = fbuf,
+                silent = true,
+                desc = "Close"
+            })
+        end
+        M._hover_win = fwin
+    end)
+    hover_cancel = cancel
 end
 
 -- K: hover documentation; without a language server, the plain keywordprg (man page or :help).
 function M.hover()
-  local client = first_client("textDocument/hover")
-  if not client then
-    if #vim.lsp.get_clients({ bufnr = 0 }) == 0 then
-      local ok = pcall(vim.cmd, "normal! K")
-      if not ok then U.note("No language server is attached and keywordprg found nothing (:LspInfo).", WARN) end
-    else
-      U.note("The language server of this buffer does not provide hover documentation.", WARN)
+    local client = first_client("textDocument/hover")
+    if not client then
+        if #vim.lsp.get_clients({
+            bufnr = 0
+        }) == 0 then
+            local ok = pcall(vim.cmd, "normal! K")
+            if not ok then
+                U.note("No language server is attached and keywordprg found nothing (:LspInfo).", WARN)
+            end
+        else
+            U.note("The language server of this buffer does not provide hover documentation.", WARN)
+        end
+        return
     end
-    return
-  end
-  local params = vim.lsp.util.make_position_params(0, client.offset_encoding)
-  show_hover(vim.api.nvim_get_current_buf(), params, client, { manual = true })
+    local params = vim.lsp.util.make_position_params(0, client.offset_encoding)
+    show_hover(vim.api.nvim_get_current_buf(), params, client, {
+        manual = true
+    })
 end
 
 -- Mouse: hover after a pause (debounced), Ctrl+Click / Alt+Click to go to the definition. Needs nav.mouse.
 local mouse_on = false
 function M.mouse_enable()
-  if mouse_on then return end
-  mouse_on = true
-  if vim.o.mouse == "" then vim.o.mouse = "nvi" end
-  vim.o.mousemoveevent = true
-  local timer = vim.uv.new_timer()
-  local last = {}
-  local function close_float()
-    if M._hover_win and vim.api.nvim_win_is_valid(M._hover_win) then pcall(vim.api.nvim_win_close, M._hover_win, true) end
-    M._hover_win = nil
-  end
-  vim.keymap.set("n", "<MouseMove>", function()
-    local pos = vim.fn.getmousepos()
-    if pos.winid == M._hover_win then return end
-    if last.line ~= pos.line or last.column ~= pos.column or last.winid ~= pos.winid then
-      last = { line = pos.line, column = pos.column, winid = pos.winid }
-      close_float()
-      hover_token = hover_token + 1 -- the pointer moved: whatever was asked is stale
-      timer:stop()
-      timer:start(U.num("nav", "hover_delay", 350), 0, vim.schedule_wrap(function()
-        local now = vim.fn.getmousepos()
-        if now.winid ~= last.winid or now.line ~= last.line or now.column ~= last.column then return end
-        if now.winid == 0 or now.line == 0 or not vim.api.nvim_win_is_valid(now.winid) then return end
-        local bufnr = vim.api.nvim_win_get_buf(now.winid)
-        local client = vim.lsp.get_clients({ bufnr = bufnr, method = "textDocument/hover" })[1]
-        if not client then return end
-        local text = vim.api.nvim_buf_get_lines(bufnr, now.line - 1, now.line, false)[1] or ""
-        if now.column > #text or text:sub(now.column, now.column):match("%s") then return end
-        local ok, col = pcall(vim.str_utfindex, text, client.offset_encoding, now.column - 1)
-        show_hover(bufnr, { textDocument = { uri = vim.uri_from_bufnr(bufnr) }, position = { line = now.line - 1, character = ok and col or now.column - 1 } }, client, { manual = false, focus = false })
-      end))
+    if mouse_on then
+        return
     end
-  end, { desc = "Hover documentation after a pause" })
-  for _, lhs in ipairs({ "<C-LeftMouse>", "<M-LeftMouse>" }) do
-    vim.keymap.set("n", lhs, function()
-      local pos = vim.fn.getmousepos()
-      if pos.winid ~= 0 then vim.api.nvim_set_current_win(pos.winid) end
-      if pos.line > 0 then pcall(vim.api.nvim_win_set_cursor, 0, { pos.line, math.max(pos.column - 1, 0) }) end
-      M.definition()
-    end, { desc = "Go to definition (click)" })
-  end
+    mouse_on = true
+    if vim.o.mouse == "" then
+        vim.o.mouse = "nvi"
+    end
+    vim.o.mousemoveevent = true
+    local timer = vim.uv.new_timer()
+    local last = {}
+    local function close_float()
+        if M._hover_win and vim.api.nvim_win_is_valid(M._hover_win) then
+            pcall(vim.api.nvim_win_close, M._hover_win, true)
+        end
+        M._hover_win = nil
+    end
+    vim.keymap.set("n", "<MouseMove>", function()
+        local pos = vim.fn.getmousepos()
+        if pos.winid == M._hover_win then
+            return
+        end
+        if last.line ~= pos.line or last.column ~= pos.column or last.winid ~= pos.winid then
+            last = {
+                line = pos.line,
+                column = pos.column,
+                winid = pos.winid
+            }
+            close_float()
+            hover_token = hover_token + 1 -- the pointer moved: whatever was asked is stale
+            timer:stop()
+            timer:start(U.num("nav", "hover_delay", 350), 0, vim.schedule_wrap(function()
+                local now = vim.fn.getmousepos()
+                if now.winid ~= last.winid or now.line ~= last.line or now.column ~= last.column then
+                    return
+                end
+                if now.winid == 0 or now.line == 0 or not vim.api.nvim_win_is_valid(now.winid) then
+                    return
+                end
+                local bufnr = vim.api.nvim_win_get_buf(now.winid)
+                local client = vim.lsp.get_clients({
+                    bufnr = bufnr,
+                    method = "textDocument/hover"
+                })[1]
+                if not client then
+                    return
+                end
+                local text = vim.api.nvim_buf_get_lines(bufnr, now.line - 1, now.line, false)[1] or ""
+                if now.column > #text or text:sub(now.column, now.column):match("%s") then
+                    return
+                end
+                local ok, col = pcall(vim.str_utfindex, text, client.offset_encoding, now.column - 1)
+                show_hover(bufnr, {
+                    textDocument = {
+                        uri = vim.uri_from_bufnr(bufnr)
+                    },
+                    position = {
+                        line = now.line - 1,
+                        character = ok and col or now.column - 1
+                    }
+                }, client, {
+                    manual = false,
+                    focus = false
+                })
+            end))
+        end
+    end, {
+        desc = "Hover documentation after a pause"
+    })
+    for _, lhs in ipairs({"<C-LeftMouse>", "<M-LeftMouse>"}) do
+        vim.keymap.set("n", lhs, function()
+            local pos = vim.fn.getmousepos()
+            if pos.winid ~= 0 then
+                vim.api.nvim_set_current_win(pos.winid)
+            end
+            if pos.line > 0 then
+                pcall(vim.api.nvim_win_set_cursor, 0, {pos.line, math.max(pos.column - 1, 0)})
+            end
+            M.definition()
+        end, {
+            desc = "Go to definition (click)"
+        })
+    end
 end
 
 -- K on every language-server buffer: the hover above, with the keywordprg fallback.
 function M.hover_enable()
-  vim.api.nvim_create_autocmd("LspAttach", {
-    group = vim.api.nvim_create_augroup("shell_nav_hover", { clear = true }),
-    callback = function(ev) vim.keymap.set("n", "K", M.hover, { buffer = ev.buf, desc = "Hover documentation" }) end,
-  })
+    vim.api.nvim_create_autocmd("LspAttach", {
+        group = vim.api.nvim_create_augroup("shell_nav_hover", {
+            clear = true
+        }),
+        callback = function(ev)
+            vim.keymap.set("n", "K", M.hover, {
+                buffer = ev.buf,
+                desc = "Hover documentation"
+            })
+        end
+    })
 end
 
 return M

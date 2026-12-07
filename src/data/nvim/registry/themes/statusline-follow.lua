@@ -1,1 +1,8 @@
-return { "nvim-lualine/lualine.nvim", opts = { options = { theme = "auto" } } }
+return {
+    "nvim-lualine/lualine.nvim",
+    opts = {
+        options = {
+            theme = "auto"
+        }
+    }
+}
