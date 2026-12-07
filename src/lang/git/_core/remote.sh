@@ -136,10 +136,9 @@ LZ_EOF
 			_shell::git::core::rec "$name" "$name  $(_shell::git::core::mask_url "$url")"
 			;;
 		esac
-	done <<LZ_EOF | if [ "$multi" = "1" ]
+	done <<LZ_EOF | if [ "$multi" = "1" ]; then _shell::git::core::pick --multi --prompt remote; else _shell::git::core::pick --prompt remote; fi
 $(_shell::git::core::git_ro remote -v 2>/dev/null)
 LZ_EOF
-	then _shell::git::core::pick --multi --prompt remote; else _shell::git::core::pick --prompt remote; fi
 	rc=$?
 	return "$rc"
 }
