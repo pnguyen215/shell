@@ -55,6 +55,9 @@ shell::git::branch::remove() {
 		return $RETURN_FAILURE
 	fi
 
+	# Clear stale worktree records so their branches can be deleted.
+	git worktree prune 2>/dev/null
+
 	local branch
 	local cmd_delete_local
 	local cmd_delete_remote
