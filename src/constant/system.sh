@@ -50,7 +50,7 @@ SHELL_DATA_LAYOUT=2
 # Groups (sub-directories of src/) in the order the loader sources them.
 # Within a group, files are sourced alphabetically. `constant` is always
 # loaded first by the loader itself and is listed here for documentation.
-SHELL_MODULE_GROUPS=(constant core dependency lib markdown skill lang lang/git nvim devops security bot alias)
+SHELL_MODULE_GROUPS=(constant core dependency lib markdown skill lang lang/git nvim screen devops security bot alias)
 
 # --- Supported platforms -----------------------------------------------------
 

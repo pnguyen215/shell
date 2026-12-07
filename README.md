@@ -299,7 +299,7 @@ export SHELL_LAZY=0                             # load every module at start ins
 source "$HOME/shell/src/shell.sh"
 ```
 
-User data (keys, bookmarks, workspaces, prompts) lives under `SHELL_CONFIG_DIR` with mode 700/600. Settings of a single feature are documented in [`docs/features/`](docs/features), for example [commit messages](docs/features/git-commit-messages.md), [Homebrew](docs/features/homebrew.md), [Markdown builder](docs/features/markdown.md), [prompt store](docs/features/prompt.md), [nvm](docs/features/nvm.md), [Neovim](docs/features/nvim.md), [system statistics](docs/features/system-stats.md), [SSH](docs/features/ssh.md), [rsync](docs/features/rsync.md) and [zsh](docs/features/zsh.md).
+User data (keys, bookmarks, workspaces, prompts) lives under `SHELL_CONFIG_DIR` with mode 700/600. Settings of a single feature are documented in [`docs/features/`](docs/features), for example [commit messages](docs/features/git-commit-messages.md), [Homebrew](docs/features/homebrew.md), [Markdown builder](docs/features/markdown.md), [prompt store](docs/features/prompt.md), [nvm](docs/features/nvm.md), [Neovim](docs/features/nvim.md), [screenshots](docs/features/screen.md), [system statistics](docs/features/system-stats.md), [SSH](docs/features/ssh.md), [rsync](docs/features/rsync.md) and [zsh](docs/features/zsh.md).
 
 </details>
 
@@ -339,6 +339,7 @@ Required: `git`, `curl`, `fzf`. Optional (installed on demand): `jq`, `openssl`,
     ├── lib/            # fs, net, process, permission, strings, conf, ini, profile, bookmark, goto, ssh, workspace, prompt + prompt_skills (reusable AI prompts and their sync from the skills repo, docs/features/prompt.md), brew (Homebrew packages + fzf), system_stats (disk / memory / swap, docs/features/system-stats.md)
     ├── markdown/       # Markdown / Telegram MarkdownV2 builder (docs/features/markdown.md)
     ├── skill/          # agent skills for Claude Code / OpenCode: install, upgrade, uninstall, sync
+    ├── screen/         # screenshots: capture, history, preview, resize/compress, annotate (docs/features/screen.md)
     ├── nvim/           # Neovim toolkit: install, profiles, scaffold, tools, plugins, health, backup, uninstall, setup (docs/features/nvim.md); templates in data/nvim/
     ├── lang/           # git, go, python, java, nodejs, nvm, angular; lang/git/ = the Git toolkit (docs/features/git-toolkit.md)
     ├── devops/         # GitHub Actions scaffolding

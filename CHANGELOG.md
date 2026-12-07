@@ -5,6 +5,23 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **`shell::screen::*`, a lazy-loaded screenshot module** (`docs/features/screen.md`): full screen,
+  region, window and monitor capture on macOS (`screencapture`), X11 (`maim`, `scrot`, `import`) and
+  Wayland (`grim`, `gnome-screenshot`, `spectacle`), with delay, cursor control, clipboard, formats
+  (png, jpg, webp), a filename template, never-overwrite output and `--dry-run`; `doctor` and a
+  confirm-first `install`; saved settings (`config::get|set|list|reset`); a capture history index with
+  list, show, open, copy, delete, prune, clear and an fzf browser; terminal and fzf image preview;
+  `image::resize|compress|convert`; scripted annotation (rectangle, arrow, highlight, text, blur,
+  pixelate) and interactive annotation tools; collision-safe `scap*` aliases. Nothing loads at shell
+  start and nothing uses the network. OCR and screen recording are not included.
+- `screen` is a module group (`SHELL_MODULE_GROUPS`), a doc group in `scripts/gen_docs.sh`, and
+  `src/data/screen/preview.sh` is a standalone preview script for fzf. Upgrading needs no step:
+  `upgrade.sh` swaps the tree, so the module arrives with it.
+
 ## [2.0.15] - 2026-12-07
 
 This release includes every change documented under `2.0.15-rc1`; the entries below are what it
