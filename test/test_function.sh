@@ -269,7 +269,7 @@ mine="$(printf '%s\n' "$real" | cut -f1,5 | awk -F'\t' '$2 == "src/lib/function.
 t_eq "docs: every function of the module is named in the feature guide (or its backtick short form)" "" "$(for f in $(printf '%s\n' "$mine" | grep -v '^_'); do grep -q -F "$f" "$doc" || grep -q -F "${f#shell::function::}" "$doc" || echo "$f"; done)"
 t_eq "docs: every private function the guide names exists in the catalog" "" "$(grep -o '_shell::function::[a-z_]*' "$doc" "$arch" | sed 's/^[^:]*://' | sort -u | while read -r f; do printf '%s\n' "$real" | cut -f1 | grep -qx "$f" || echo "$f"; done)"
 t_eq "docs: every shell::function::* the docs name exists" "" "$(grep -ohE '(^|[^_a-z])shell::function::[a-z_]*[a-z]' "$doc" "$arch" "$REAL_DIR/README.md" | sed 's/^[^s]*//' | sort -u | while read -r f; do printf '%s\n' "$real" | cut -f1 | grep -qx "$f" || echo "$f"; done)"
-t_eq "docs: the data files the docs name exist" "" "$(grep -oh 'src/data/function-[a-z-]*\.[a-z]*\|data/function-[a-z-]*\.[a-z]*' "$doc" "$arch" | sed 's#^data/#src/data/#' | sort -u | while read -r f; do [ -f "$REAL_DIR/$f" ] || echo "$f"; done)"
+t_eq "docs: the data files the docs name exist" "" "$(grep -oh 'src/data/function/[a-z-]*\.[a-z]*\|data/function/[a-z-]*\.[a-z]*' "$doc" "$arch" | sed 's#^data/#src/data/#' | sort -u | while read -r f; do [ -f "$REAL_DIR/$f" ] || echo "$f"; done)"
 t_has "docs: the architecture page has the section" "## Function discovery" "$(cat "$arch")"
 t_has "docs: the index links the guide" "features/function-discovery.md" "$(cat "$REAL_DIR/docs/README.md")"
 t_has "docs: the conventions tell contributors how the block is used" "shell::function::list" "$(cat "$REAL_DIR/docs/development/conventions.md")"

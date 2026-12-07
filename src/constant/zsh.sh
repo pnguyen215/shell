@@ -20,7 +20,7 @@ SHELL_ZSH_BACKUP_SUFFIX=".shell-bak"
 # File listing the login shells chsh accepts.
 : "${SHELL_ZSH_SHELLS_FILE:=/etc/shells}"
 # awk program that finds and rewrites the hook (read, not sourced).
-SHELL_ZSH_HOOK_AWK="$SHELL_SRC_DIR/data/zsh-hook.awk"
+SHELL_ZSH_HOOK_AWK="$SHELL_SRC_DIR/data/zsh/hook.awk"
 
 # --- Pickers -----------------------------------------------------------------
 # Most recent history entries offered by shell::zsh::history::search::fzf.
@@ -39,9 +39,9 @@ SHELL_ZSH_PREVIEW_WINDOW="right,55%,border-left,wrap"
 : "${SHELL_ZSH_CACHE_TTL:=300}"
 
 # --- Data files read by previews ----------------------------------------------
-SHELL_ZSH_SSH_BLOCK_AWK="$SHELL_SRC_DIR/data/zsh-ssh-block.awk"
-SHELL_ZSH_HISTORY_AWK="$SHELL_SRC_DIR/data/zsh-history.awk"
-SHELL_ZSH_PROCESS_AWK="$SHELL_SRC_DIR/data/zsh-process.awk"
+SHELL_ZSH_SSH_BLOCK_AWK="$SHELL_SRC_DIR/data/zsh/ssh-block.awk"
+SHELL_ZSH_HISTORY_AWK="$SHELL_SRC_DIR/data/zsh/history.awk"
+SHELL_ZSH_PROCESS_AWK="$SHELL_SRC_DIR/data/zsh/process.awk"
 
 # --- ZLE widgets (zsh only, opt-in) --------------------------------------------
 # 1 = register the shell-* widgets when the library is sourced in an interactive zsh.

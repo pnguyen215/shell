@@ -68,9 +68,10 @@ _shell::git::commit::message::scan() {
 		# Not installed yet (running from a clone, before install/upgrade): read the
 		# copy in the repository. Only for the default location; a path you set
 		# yourself is never silently replaced by another file.
-		if [ ! -r "$main_file" ] && [ "$main_file" = "$SHELL_GIT_COMMIT_MESSAGES_INSTALLED" ] &&
-			[ -r "$SHELL_GIT_COMMIT_MESSAGES_SOURCE" ]; then
-			main_file="$SHELL_GIT_COMMIT_MESSAGES_SOURCE"
+		if [ ! -r "$main_file" ] && [ "$main_file" = "$SHELL_GIT_COMMIT_MESSAGES_INSTALLED" ]; then
+			local source_file
+			source_file="$(_shell::data::resolve "$SHELL_GIT_COMMIT_MESSAGES_SOURCE")"
+			[ -r "$source_file" ] && main_file="$source_file"
 		fi
 		if [ ! -r "$main_file" ]; then
 			shell::logger::error "Commit message templates not found: ${main_file}"

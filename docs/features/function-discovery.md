@@ -64,7 +64,7 @@ shell::help
 ```
                  src/**/*.sh   (the code, each function with its shdoc block)
                       |
-        data/function-catalog.awk          the only code that recognises a function and its block
+        data/function/catalog.awk          the only code that recognises a function and its block
                       |      + names loaded in the shell (declare -F | typeset +f)
                       v
         _shell::function::catalog          8-field records, sorted        <- the single source
@@ -74,15 +74,15 @@ shell::help
   shell::function::list   shell::function::info   shell::function::explore  <- user interfaces
   (text, scripts)         (one page)              (fzf)  --> shell::help, aliases sfn / sfl / sfi
                                |                     |
-                  data/function-doc.awk   data/function-preview.sh  (preview panel: runs outside the library)
+                  data/function/doc.awk   data/function/preview.sh  (preview panel: runs outside the library)
 ```
 
 | Where                           | Responsibility                                                                                                                                                                       |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `src/lib/function.sh`           | The module: namespace `shell::function::*`. Public: `list`, `info`, `explore`. Private: `catalog`, `select`, `find`, `loaded`, `is_loaded`, `rows`, `act`, `invoke`, `explore_loop`. |
-| `src/data/function-catalog.awk` | **Discovery and metadata.** Reads the source files, emits one record per function.                                                                                                   |
-| `src/data/function-doc.awk`     | Renders one shdoc block as a reference page (`info` and the preview).                                                                                                                |
-| `src/data/function-preview.sh`  | The explorer's preview command: a standalone script, because fzf runs previews in a process where the library's functions are not defined.                                           |
+| `src/data/function/catalog.awk` | **Discovery and metadata.** Reads the source files, emits one record per function.                                                                                                   |
+| `src/data/function/doc.awk`     | Renders one shdoc block as a reference page (`info` and the preview).                                                                                                                |
+| `src/data/function/preview.sh`  | The explorer's preview command: a standalone script, because fzf runs previews in a process where the library's functions are not defined.                                           |
 | `src/shell.sh`                  | `shell::help`, the short entry point (a one-line wrapper, like `shell::version`).                                                                                                    |
 | `src/constant/paths.sh`         | The paths of the three data files.                                                                                                                                                   |
 | `src/alias/alias.sh`            | `sfn`, `sfl`, `sfi`.                                                                                                                                                                 |
@@ -116,7 +116,7 @@ To extend discovery, change the one layer that owns the concern:
 
 | You want                                                      | Change                                                                                                    |
 | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| a new field (a category tag, a "since" version, dependencies) | read it in `function-catalog.awk` (add a field at the end of the record), render it in `function-doc.awk` |
+| a new field (a category tag, a "since" version, dependencies) | read it in `function/catalog.awk` (add a field at the end of the record), render it in `function/doc.awk` |
 | a new filter or view                                          | `_shell::function::select` and `shell::function::list`                                                    |
 | shell completion                                              | feed it from `shell::function::list --names [--namespace ..]`; add the completion function to this module |
 | usage analytics / recent functions                            | record in the explorer's `_shell::function::act`, keep the data under `SHELL_CONFIG_DIR`                  |

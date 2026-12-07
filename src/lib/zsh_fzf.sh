@@ -115,7 +115,7 @@ _shell::zsh::history::mode() {
 }
 
 # @internal
-# @description Run the history awk program (src/data/zsh-history.awk) on stdin.
+# @description Run the history awk program (src/data/zsh/history.awk) on stdin.
 # @arg $1 string Input kind: list | file.
 # @arg $2 string 1 when the input is oldest first, 0 when newest first.
 # @stdin The raw history.
@@ -126,12 +126,14 @@ _shell::zsh::history::mode() {
 #   fc -rl 1 | _shell::zsh::history::awk list 0
 #
 _shell::zsh::history::awk() {
-	if [ ! -f "$SHELL_ZSH_HISTORY_AWK" ]; then
-		shell::logger::error "Missing $SHELL_ZSH_HISTORY_AWK"
+	local history_awk
+	history_awk="$(_shell::data::resolve "$SHELL_ZSH_HISTORY_AWK")"
+	if [ ! -f "$history_awk" ]; then
+		shell::logger::error "Missing $history_awk"
 		return "$RETURN_NOT_FOUND"
 	fi
 	LC_ALL=C awk -v mode="$1" -v rev="$2" -v limit="$SHELL_ZSH_HISTORY_LIMIT" \
-		-v mark=" $SHELL_ZSH_NEWLINE_MARK " -f "$SHELL_ZSH_HISTORY_AWK"
+		-v mark=" $SHELL_ZSH_NEWLINE_MARK " -f "$history_awk"
 }
 
 # @internal
@@ -301,7 +303,7 @@ _shell::zsh::process::pipeline() {
 	local scope="-U ${USER:-$(id -un)}"
 	[ "${1-}" = "true" ] && scope="-A"
 	printf "ps %s -o pid=,user=,pcpu=,pmem=,comm= | awk -v me=%s -f %s" \
-		"$scope" "$$" "$(_shell::zsh::fzf::quote "$SHELL_ZSH_PROCESS_AWK")"
+		"$scope" "$$" "$(_shell::zsh::fzf::quote "$(_shell::data::resolve "$SHELL_ZSH_PROCESS_AWK")")"
 }
 
 # @internal
@@ -316,7 +318,7 @@ _shell::zsh::process::candidates() {
 	local scope="-U ${USER:-$(id -un)}"
 	[ "${1-}" = "true" ] && scope="-A"
 	# shellcheck disable=SC2086  # the scope is two plain words by construction
-	ps $scope -o pid=,user=,pcpu=,pmem=,comm= | awk -v me="$$" -f "$SHELL_ZSH_PROCESS_AWK"
+	ps $scope -o pid=,user=,pcpu=,pmem=,comm= | awk -v me="$$" -f "$(_shell::data::resolve "$SHELL_ZSH_PROCESS_AWK")"
 }
 
 # @internal
@@ -565,7 +567,7 @@ shell::zsh::ssh::host::pick::fzf() {
 	[ -n "$candidates" ] || return "$RETURN_EMPTY"
 
 	choice="$(printf '%s\n' "$candidates" | shell::fzf::select --prompt="Host: " \
-		--preview="awk -v host={} -f $(_shell::zsh::fzf::quote "$SHELL_ZSH_SSH_BLOCK_AWK") $(_shell::zsh::fzf::quote "$conf")" \
+		--preview="awk -v host={} -f $(_shell::zsh::fzf::quote "$(_shell::data::resolve "$SHELL_ZSH_SSH_BLOCK_AWK")") $(_shell::zsh::fzf::quote "$conf")" \
 		"--preview-window=$SHELL_ZSH_PREVIEW_WINDOW")"
 	rc=$?
 	[ "$rc" -eq 0 ] || return "$rc"

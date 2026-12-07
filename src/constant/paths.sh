@@ -14,7 +14,7 @@
 #     ├── bookmarks/.bookmarks
 #     ├── prompts/            reusable AI prompts, one <slug>.md each (+ .history/<slug>/<UTC-stamp>.md)
 #     ├── git/
-#     │   ├── git-commit-messages.txt       installed copy of src/data/ (see git::commit::message::sync)
+#     │   ├── git-commit-messages.txt       installed copy of src/data/git/ (see git::commit::message::sync)
 #     │   └── git-commit-messages.user.txt  your own commit message templates (never overwritten)
 #     ├── git-isolate/        linked worktrees made by shell::git::isolate::* (one folder per repository)
 #     └── workspace/          one INI file per workspace
@@ -53,15 +53,15 @@ SHELL_SSH_CONFIG_BACKUP_FILE="$SHELL_CONFIG_BACKUP_DIR/ssh_config.bak"
 #   FILE       the file that is read; defaults to the installed copy. When that
 #              copy does not exist yet, the default path falls back to SOURCE.
 #   USER_FILE  optional templates of your own, merged after the built-in ones.
-SHELL_GIT_COMMIT_MESSAGES_SOURCE="$SHELL_SRC_DIR/data/git-commit-messages.txt"
+SHELL_GIT_COMMIT_MESSAGES_SOURCE="$SHELL_SRC_DIR/data/git/git-commit-messages.txt"
 SHELL_GIT_COMMIT_MESSAGES_INSTALLED="$SHELL_CONFIG_DIR/git/git-commit-messages.txt"
 : "${SHELL_GIT_COMMIT_MESSAGES_FILE:=$SHELL_GIT_COMMIT_MESSAGES_INSTALLED}"
 : "${SHELL_GIT_COMMIT_MESSAGES_USER_FILE:=$SHELL_CONFIG_DIR/git/git-commit-messages.user.txt}"
 
 # Function discovery (src/lib/function.sh): the awk programs that read the shdoc blocks of the source tree, and the explorer's preview script.
-SHELL_FUNCTION_CATALOG_AWK="$SHELL_SRC_DIR/data/function-catalog.awk"
-SHELL_FUNCTION_DOC_AWK="$SHELL_SRC_DIR/data/function-doc.awk"
-SHELL_FUNCTION_PREVIEW_SH="$SHELL_SRC_DIR/data/function-preview.sh"
+SHELL_FUNCTION_CATALOG_AWK="$SHELL_SRC_DIR/data/function/catalog.awk"
+SHELL_FUNCTION_DOC_AWK="$SHELL_SRC_DIR/data/function/doc.awk"
+SHELL_FUNCTION_PREVIEW_SH="$SHELL_SRC_DIR/data/function/preview.sh"
 
 # Prompt store (shell::prompt::*): one Markdown file per prompt.
 #   DIR            global store, available from any directory (dirs 700, files 600).

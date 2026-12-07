@@ -66,7 +66,7 @@ t_eq "installed copy loads without errors" "0
 $(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/darwin/macos/')" "$out"
 
 # --- the git commit message templates are copied to ~/.shell-config/git ----------------------------------
-tpl_src="$SHELL_TEST_ROOT/src/data/git-commit-messages.txt"
+tpl_src="$SHELL_TEST_ROOT/src/data/git/git-commit-messages.txt"
 tpl_dst="$HOME/.shell-config/git/git-commit-messages.txt"
 t_rc "install: the templates are copied to ~/.shell-config/git" 0 test -f "$tpl_dst"
 t_rc "install: ...identical to the repository's file" 0 cmp -s "$tpl_src" "$tpl_dst"

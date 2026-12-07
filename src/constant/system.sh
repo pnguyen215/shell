@@ -41,6 +41,10 @@ SHELL_SRC_DIR="$SHELL_DIR/src"
 # Installed version, recorded by install.sh / upgrade.sh: a tag (v2.0.10) or master@<short-sha>.
 SHELL_VERSION_FILE="$SHELL_DIR/.version"
 
+# Layout of src/data: 1 = flat files (before v2.0.15), 2 = grouped by domain (function/, git/, zsh/).
+# Also recorded in src/data/.layout. _shell::data::resolve (core/data.sh) bridges the two.
+SHELL_DATA_LAYOUT=2
+
 # --- Module load order -------------------------------------------------------
 
 # Groups (sub-directories of src/) in the order the loader sources them.

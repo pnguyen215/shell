@@ -1,5 +1,5 @@
 # Read by shell::zsh::process::kill::fzf (and by its ctrl-r reload); never sourced.
-#   ps -A -o pid=,user=,pcpu=,pmem=,comm= | awk -v me=<pid> -f zsh-process.awk
+#   ps -A -o pid=,user=,pcpu=,pmem=,comm= | awk -v me=<pid> -f zsh/process.awk
 # Output: <pid> TAB <display row>; the pid is the payload, the row is what fzf shows.
 # <me> (the shell that runs the picker) is hidden so it is not killed by accident.
 {

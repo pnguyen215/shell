@@ -1,5 +1,5 @@
 # Read by the ssh host preview of shell::zsh::ssh::host::pick::fzf; never sourced.
-#   awk -v host=<alias> -f zsh-ssh-block.awk ~/.ssh/config
+#   awk -v host=<alias> -f zsh/ssh-block.awk ~/.ssh/config
 # Prints the `Host` block that defines <alias> (up to the next Host or Match line).
 {
 	line = $0

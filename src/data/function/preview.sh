@@ -6,7 +6,7 @@
 # where each function's documentation block is.
 #
 # Arguments (the hidden columns of a row): name visibility loaded absolute-file first-line def-line relative-file
-# Environment: SHELL_FUNCTION_DOC_AWK  the renderer (data/function-doc.awk)
+# Environment: SHELL_FUNCTION_DOC_AWK  the renderer (data/function/doc.awk)
 name="$1"
 vis="$2"
 loaded="$3"

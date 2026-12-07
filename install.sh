@@ -251,7 +251,12 @@ install_data() {
 	fi
 }
 
-if install_data "$INSTALL_DIR/src/data/git-commit-messages.txt" "$CONFIG_DIR/git/git-commit-messages.txt"; then
+# The template is at src/data/git/ since data layout 2. Installing an older tag (a downgrade) ships it
+# flat in src/data/, so look there when the grouped file is absent.
+tpl_src="$INSTALL_DIR/src/data/git/git-commit-messages.txt"
+[ -f "$tpl_src" ] || tpl_src="$INSTALL_DIR/src/data/git-commit-messages.txt"
+
+if install_data "$tpl_src" "$CONFIG_DIR/git/git-commit-messages.txt"; then
 	say "[▸] Commit message templates: $CONFIG_DIR/git/git-commit-messages.txt"
 else
 	say "[!] Could not copy the commit message templates to $CONFIG_DIR/git; the copy inside $INSTALL_DIR is used instead."
