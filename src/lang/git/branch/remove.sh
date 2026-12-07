@@ -78,6 +78,11 @@ shell::git::branch::remove() {
 		git rev-parse --verify --quiet "refs/heads/${branch}" >/dev/null 2>&1 && local_exists="true"
 		git ls-remote --exit-code --heads origin "${branch}" >/dev/null 2>&1 && remote_exists="true"
 
+		# Drop a stale remote-tracking ref (branch already deleted on origin).
+		if [ "$remote_exists" = "false" ] && git rev-parse --verify --quiet "refs/remotes/origin/${branch}" >/dev/null 2>&1; then
+			git branch -dr "origin/${branch}" >/dev/null 2>&1 && shell::logger::info "Removed stale remote-tracking ref 'origin/${branch}'"
+		fi
+
 		if [ "$local_exists" = "false" ] && [ "$remote_exists" = "false" ]; then
 			shell::logger::warn "Branch '${branch}' does not exist locally or on origin — skipping"
 			continue
