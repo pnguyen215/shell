@@ -5,22 +5,32 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.0.15] - 2026-12-07
+
+This release includes every change documented under `2.0.15-rc1`; the entries below are what it
+adds on top of that pre-release.
 
 ### Changed
 
-- `src/data` is grouped by domain: `function/`, `git/` and `zsh/` (`src/data/nvim` is unchanged).
-  The `SHELL_*_AWK`, `SHELL_FUNCTION_*` and `SHELL_GIT_COMMIT_MESSAGES_*` variables keep their names;
-  only their values changed. `install.sh` / `upgrade.sh` replace the tree whole, so existing installs
-  need no step. See "Layout change and upgrade notes" in `docs/development/architecture.md` for the
-  old-to-new table.
+- **`src/data` is grouped by domain**: the function-discovery awk programs and preview script moved
+  to `src/data/function/`, the commit message templates to `src/data/git/` and the zsh awk programs
+  to `src/data/zsh/`; `src/data/nvim` did not move. `SHELL_DATA_LAYOUT` (also recorded in
+  `src/data/.layout`) marks layout 2, and the `SHELL_*_AWK`, `SHELL_FUNCTION_*` and
+  `SHELL_GIT_COMMIT_MESSAGES_*` variables keep their names — only their values changed. Existing
+  installs need no manual step: `install.sh` / `upgrade.sh` swap the tree whole, so the old files are
+  replaced rather than orphaned, and `shell::upgrade <tag>` or `~/shell.bak` restores the old layout.
+  The old-to-new table is in "Layout change and upgrade notes" in
+  `docs/development/architecture.md`.
 
 ### Added
 
-- `_shell::data::resolve` (`src/core/data.sh`) and `SHELL_DATA_LAYOUT`: a data file is looked up at
-  the new path first and at the old one as a fallback, so a shell opened before the upgrade keeps working.
-- `test/test_data.sh` and `test/test_data_upgrade.sh` (real `install.sh` / `upgrade.sh` runs across
-  fresh install, upgrade, repeat, skipped versions and downgrade).
+- `_shell::data::resolve` and `_shell::data::counterpart` (`src/core/data.sh`) look a data file up at
+  the new path first and at the old flat path as a fallback (and the reverse), logging one debug
+  notice per session, so a shell opened before the upgrade keeps working. `install.sh` also looks
+  for the commit message template at both locations, so a downgrade still installs it.
+- `test/test_data.sh` and `test/test_data_upgrade.sh`: unit coverage for the resolver, plus real
+  `install.sh` / `upgrade.sh` runs across a fresh install, an upgrade, a repeat, skipped versions and
+  a downgrade.
 
 ## [2.0.15-rc1] - 2026-12-07
 
@@ -207,6 +217,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 from` when no branch was given. File, search and regex scopes still walk every
   branch.
 
+[2.0.15]: https://github.com/pnguyen215/shell/compare/v2.0.14...v2.0.15
 [2.0.15-rc1]: https://github.com/pnguyen215/shell/compare/v2.0.14...v2.0.15-rc1
 [2.0.14]: https://github.com/pnguyen215/shell/compare/v2.0.13...v2.0.14
 [2.0.13]: https://github.com/pnguyen215/shell/compare/v2.0.12...v2.0.13
