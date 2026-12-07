@@ -62,21 +62,20 @@ src/**/*.sh --> data/function/catalog.awk --> _shell::function::catalog --> _she
 
 `src/data/` holds files that are read, not sourced, grouped by domain: `git/` (commit message templates), `function/` (the function-discovery awk programs and preview script) and `zsh/` (awk programs for the zsh pickers and hook), plus `nvim/`; the loader never sources it.
 
-
 ### Layout change and upgrade notes
 
 `src/data` moved from a flat layout (1) to files grouped by domain (2; `SHELL_DATA_LAYOUT`, also recorded in `src/data/.layout`). `src/data/nvim` did not move.
 
-| Old path (layout 1) | New path (layout 2) |
-|---|---|
-| `src/data/function-catalog.awk` | `src/data/function/catalog.awk` |
-| `src/data/function-doc.awk` | `src/data/function/doc.awk` |
-| `src/data/function-preview.sh` | `src/data/function/preview.sh` |
+| Old path (layout 1)                | New path (layout 2)                    |
+| ---------------------------------- | -------------------------------------- |
+| `src/data/function-catalog.awk`    | `src/data/function/catalog.awk`        |
+| `src/data/function-doc.awk`        | `src/data/function/doc.awk`            |
+| `src/data/function-preview.sh`     | `src/data/function/preview.sh`         |
 | `src/data/git-commit-messages.txt` | `src/data/git/git-commit-messages.txt` |
-| `src/data/zsh-history.awk` | `src/data/zsh/history.awk` |
-| `src/data/zsh-hook.awk` | `src/data/zsh/hook.awk` |
-| `src/data/zsh-process.awk` | `src/data/zsh/process.awk` |
-| `src/data/zsh-ssh-block.awk` | `src/data/zsh/ssh-block.awk` |
+| `src/data/zsh-history.awk`         | `src/data/zsh/history.awk`             |
+| `src/data/zsh-hook.awk`            | `src/data/zsh/hook.awk`                |
+| `src/data/zsh-process.awk`         | `src/data/zsh/process.awk`             |
+| `src/data/zsh-ssh-block.awk`       | `src/data/zsh/ssh-block.awk`           |
 
 - **Existing installs need no manual step.** `install.sh` / `upgrade.sh` already stage the new tree and swap it in whole (the previous one stays as `~/shell.bak`), so the old files are replaced, not orphaned, and nothing under `src/data` is user-editable. Running the upgrade twice is a no-op. `~/.shell-config` is not touched, except that the commit message templates are copied there as before (a changed copy is kept as `git-commit-messages.txt.bak`).
 - **Rollback / downgrade:** `shell::upgrade <tag>` (or `~/shell.bak`) restores the old layout whole. `install.sh` looks for the template at both locations, so a downgrade still installs it.
