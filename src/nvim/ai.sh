@@ -556,12 +556,12 @@ shell::nvim::ai::set() {
 		return "$RETURN_INVALID"
 		;;
 	esac
-	case "$envname" in "" | [A-Z]*) ;; *)
+	case "$envname" in "" | [[:upper:]]*) ;; *)
 		shell::logger::error "Invalid variable name '$envname': upper case letters, digits and _ only."
 		return "$RETURN_INVALID"
 		;;
 	esac
-	case "$envname" in *[!A-Z0-9_]*)
+	case "$envname" in *[![:upper:][:digit:]_]*)
 		shell::logger::error "Invalid variable name '$envname': upper case letters, digits and _ only."
 		return "$RETURN_INVALID"
 		;;

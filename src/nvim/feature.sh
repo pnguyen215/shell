@@ -155,6 +155,16 @@ _shell::nvim::flags_file() {
 _shell::nvim::flag_state() {
 	local file rec="${3-}" st detect def
 	file="$(_shell::nvim::flags_file "$1")" || return "$RETURN_INVALID"
+	# shell::nvim::ide::bisect: features (or groups) switched off for one run, without touching the saved flags
+	if [ -n "${SHELL_NVIM_FLAGS_OFF-}" ]; then
+		[ -n "$rec" ] || rec="$(_shell::nvim::feature_record "$2")" || rec=""
+		case ",$SHELL_NVIM_FLAGS_OFF," in
+		*",$2,"* | *",$(_shell::nvim::rec_field "$rec" 3),"*)
+			printf 'off\n'
+			return 0
+			;;
+		esac
+	fi
 	if [ -f "$file" ]; then
 		st="$(awk -F= -v k="$2" '$1 == k && ($2 == "on" || $2 == "off") { v = $2 } END { print v }' "$file")"
 		if [ -n "$st" ]; then

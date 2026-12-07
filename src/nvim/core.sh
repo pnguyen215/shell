@@ -245,6 +245,49 @@ _shell::nvim::resolve_profile() {
 }
 
 # @internal
+# @description Run a command with a time limit, with or without a `timeout` program. macOS has none by default (coreutils installs
+#   `gtimeout`), so without either the command runs in the background and a watcher stops it when the time is up.
+# @arg $1 number Seconds.
+# @arg $@ string The command and its arguments.
+# @stdout What the command prints.
+# @exitcode 0 The command's own status, or 124 when the time ran out.
+# @example
+#   _shell::nvim::with_timeout 20 nvim --headless +qa
+#
+_shell::nvim::with_timeout() {
+	local secs="$1"
+	shift
+	if command -v timeout >/dev/null 2>&1; then
+		timeout "$secs" "$@"
+		return $?
+	fi
+	if command -v gtimeout >/dev/null 2>&1; then
+		gtimeout "$secs" "$@"
+		return $?
+	fi
+	(
+		mark="$(mktemp "$(shell::os::temp_dir)/shell-nvim-to.XXXXXX")" || exit 1
+		"$@" &
+		pid=$!
+		(
+			sleep "$secs"
+			printf x >"$mark"
+			kill "$pid" 2>/dev/null
+			sleep 1
+			kill -9 "$pid" 2>/dev/null
+		) >/dev/null 2>&1 &
+		wd=$!
+		wait "$pid"
+		rc=$?
+		kill "$wd" 2>/dev/null
+		wait "$wd" 2>/dev/null
+		[ -s "$mark" ] && rc=124
+		rm -f "$mark"
+		exit "$rc"
+	)
+}
+
+# @internal
 # @description Print the path of the nvim binary to use: SHELL_NVIM_BIN, else the one on PATH, else the toolkit's link.
 # @stdout The path.
 # @exitcode 0 Found.
@@ -505,7 +548,7 @@ _shell::nvim::layout() {
 #   _shell::nvim::headless work "+Lazy! sync" +qa
 #
 _shell::nvim::headless() {
-	local profile="${1-}" app bin t=""
+	local profile="${1-}" app bin
 	shift
 	app="$(_shell::nvim::appname "$profile")" || return "$RETURN_INVALID"
 	bin="$(_shell::nvim::bin)" || {
@@ -516,19 +559,10 @@ _shell::nvim::headless() {
 			return "$RETURN_NOT_FOUND"
 		fi
 	}
-	if command -v timeout >/dev/null 2>&1; then
-		t="timeout"
-	elif command -v gtimeout >/dev/null 2>&1; then
-		t="gtimeout"
-	fi
 	if [ "${dry_run-}" = "true" ]; then
 		shell::exec::command -n env "NVIM_APPNAME=$app" "$bin" --headless "$@"
 		return 0
 	fi
 	_shell::nvim::debug "headless: NVIM_APPNAME=$app $bin --headless $*"
-	if [ -n "$t" ]; then
-		NVIM_APPNAME="$app" "$t" "${nv_timeout:-$SHELL_NVIM_HEADLESS_TIMEOUT}" "$bin" --headless "$@" </dev/null
-	else
-		NVIM_APPNAME="$app" "$bin" --headless "$@" </dev/null
-	fi
+	NVIM_APPNAME="$app" _shell::nvim::with_timeout "${nv_timeout:-$SHELL_NVIM_HEADLESS_TIMEOUT}" "$bin" --headless "$@" </dev/null
 }
