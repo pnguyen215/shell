@@ -36,6 +36,10 @@ shell::git::branch::all::fzf() {
 	shell::logger::info "Fetching remote refs to determine sync status..."
 	git fetch --all --quiet 2>/dev/null
 
+	# Drop worktree entries whose directories no longer exist; otherwise git
+	# refuses to delete their branches ("checked out at ...").
+	git worktree prune 2>/dev/null
+
 	# Capture the currently checked-out branch for the '*' active marker.
 	local current_branch
 	current_branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)
@@ -46,12 +50,12 @@ shell::git::branch::all::fzf() {
 	local -a local_branches
 	while IFS= read -r b; do
 		local_branches+=("$b")
-	done < <(git branch | sed 's|^[* ]*||')
+	done < <(git for-each-ref --format='%(refname:short)' refs/heads | grep -vxE 'master|developer')
 
 	local -a remote_branches
 	while IFS= read -r b; do
 		remote_branches+=("$b")
-	done < <(git branch -r | grep 'origin/' | grep -v 'HEAD' | sed 's|^[[:space:]]*origin/||')
+	done < <(git branch -r | grep 'origin/' | grep -v 'HEAD' | sed 's|^[[:space:]]*origin/||' | grep -vxE 'master|developer')
 
 	# ---------------------------------------------------------------------------
 	# Build display lines.
@@ -121,8 +125,20 @@ shell::git::branch::all::fzf() {
 	# ---------------------------------------------------------------------------
 	local selected_output
 	local rc
-	selected_output=$(shell::ask::options::back "${branch_lines[@]}")
-	rc=$? # CHANGED: back entry
+	# ctrl-y copies the branch name under the cursor (also on right-click).
+	local copy_cmd="cat"
+	if command -v pbcopy >/dev/null 2>&1; then copy_cmd="pbcopy"
+	elif command -v wl-copy >/dev/null 2>&1; then copy_cmd="wl-copy"
+	elif command -v xclip >/dev/null 2>&1; then copy_cmd="xclip -selection clipboard"
+	fi
+	local picked
+	picked=$(printf '%s\n' "${branch_lines[@]}" "$SHELL_FZF_BACK_LABEL" | shell::fzf::select --multi \
+		--prompt="Select branches (Tab=mark, Enter=confirm, Ctrl-Y/right-click=copy name): " \
+		--bind "ctrl-y:execute-silent(printf '%s' {} | sed 's/.*\] : //' | tr -d '\n' | ${copy_cmd})+change-header(copied: {})" \
+		--bind "right-click:execute-silent(printf '%s' {} | sed 's/.*\] : //' | tr -d '\n' | ${copy_cmd})+change-header(copied: {})") || return $RETURN_SUCCESS
+	rc=0
+	if printf '%s\n' "$picked" | grep -qxF "$SHELL_FZF_BACK_LABEL"; then rc=$RETURN_BACK; fi
+	selected_output=$(printf '%s\n' "$picked" | tr '\n' ' ')
 	if [ "$rc" -eq "$RETURN_BACK" ]; then
 		shell::logger::info "Back — nothing was changed"
 		return $RETURN_BACK
