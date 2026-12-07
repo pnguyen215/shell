@@ -5,6 +5,77 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.15-rc1] - 2026-12-07
+
+### Added
+
+- **IDE navigation and keymap profiles** (`shell::nvim::ide::keymap`): `nav.goto` for type
+  definition and signature help (`gy`, `gK`), `nav.calls` for incoming/outgoing calls and
+  references (`<leader>ci`, `<leader>co`, `<leader>cR`), `nav.hover` for documentation in a
+  floating window (`K`, `<C-d>`/`<C-u>`, `q`/`<Esc>`) and optional `nav.mouse` (hover after
+  `nav.hover_delay`, Ctrl/Alt+Click to the definition). `keymap.vscode` and
+  `keymap.intellij` cover file/symbol search, definition, references, rename, code actions,
+  formatting, line moves, buffers, tree, terminal and git, with a terminal-safe fallback for
+  every key a terminal cannot send. Switch with `ide::keymap list|use|cheat|conflicts|pick`,
+  `:ShellKeys` or `:ShellKeymap`; everything is off by default, and the navigation features
+  need `lsp.core`.
+- **Git history in Neovim**: `gitview.history` (repository, current file and selected lines),
+  `gitview.blame` (line popup, whole-file toggle, open the commit), `gitview.graph` and
+  `gitview.diff` (against HEAD or a revision, commit details) reuse `shell::git::history::fzf`,
+  `shell::git::log::blame`, `shell::git::log::graph` and `shell::git::diff::fzf`, and load at
+  most `git.max_commits` commits (default 300) in a terminal job.
+- **IDE performance and limits**: `perf.bigfile` turns syntax, treesitter, LSP, hover and git
+  signs off above the size thresholds; `perf.memory` caps terminals and hidden buffers,
+  releases idle buffers and servers, and bounds undo and sessions; `shell::nvim::ide::perf`
+  compares startup, first usable editor and the slowest plugins against budgets;
+  `shell::nvim::ide::status` and `ide::clean` report and release buffers, servers and
+  terminals; `shell::nvim::ide::limits list|get|set|reset` edits every limit, with
+  `SHELL_NVIM_LIMIT_<KEY>` for a one-run override and a warning on invalid values.
+- **Short aliases and diagnostics**: `shell::nvim::ide::alias list|enable|disable` writes a
+  generated `~/.shell-config/nvim/ide/aliases.sh` (`snepo`, `snepf`, `sneia`, ...) only for
+  names that are free across commands, functions and aliases, with `-n` and `--rename`, and
+  `src/alias/nvim.sh` loads it when it carries the generated header. `ide::doctor` prints a
+  read-only report (system, terminal, PATH, features, tools, startup, health) without
+  secrets, `ide::bisect` starts Neovim from a throw-away config copy with selected features
+  or groups off (`--safe`), and `ide::termkeys` lists Terminal-mode keymaps and autocmds.
+- **Branch picker copy**: `shell::git::branch::all::fzf` adds Ctrl-Y and right-click to copy
+  the branch under the cursor through `pbcopy`, `wl-copy` or `xclip`, with the copied name
+  shown in the picker header.
+- New test coverage: `test/test_nvim_alias.sh`, `test/test_nvim_backup_ide.sh`,
+  `test/test_nvim_doctor.sh`, `test/test_nvim_gitview.sh`, `test/test_nvim_nav.sh`,
+  `test/test_nvim_optimizer_menu.sh`, `test/test_nvim_perf.sh`,
+  `test/test_nvim_project_registry.sh` and `test/test_nvim_terminal.sh`.
+
+### Changed
+
+- **IDE presets** now include the new features: `standard` also enables `nav.goto`,
+  `nav.hover` and `perf.bigfile`, and `full` adds `nav.calls`, `gitview.history`,
+  `gitview.blame`, `gitview.graph`, `gitview.diff` and `perf.memory`.
+- **Project registration** stores one canonical path (symlinks, trailing `/`, `.` and `..`
+  resolved), so `register` and `unregister` accept any spelling and a root cannot be added
+  twice; `unregister` also removes the root's recent entries and, after confirmation, its
+  saved sessions, and `unregister --pick` multi-selects roots. Writes take a lock
+  (`SHELL_NVIM_LOCK_WAIT`, default 5 s), re-registering is idempotent, and the lock is kept
+  out of backups. On case-insensitive volumes two case spellings resolve to the registered
+  root.
+
+### Fixed
+
+- **Branch removal and stale refs**: `shell::git::branch::remove` checks both sides before
+  deleting, skips the side missing locally or on origin, continues with the remaining
+  branches after a failure, and deletes a stale `refs/remotes/origin/<branch>`. Both the
+  picker and removal prune stale worktree records, and the picker fetches with `--prune`
+  and lists remote heads with `git ls-remote --heads origin`, so branches deleted on origin
+  disappear instead of lingering.
+- **Terminal panel**: `<Esc><Esc>` returns to Normal mode from every terminal buffer and no
+  keymap profile binds Terminal mode; if toggleterm is missing or fails, the terminal keys
+  open the built-in `:terminal` and say why. Idle cleanup only releases a terminal whose job
+  has ended or whose shell has no child process, and never a toggleterm-owned terminal.
+- **Portability**: headless Neovim runs use a built-in watchdog when neither `timeout` nor
+  `gtimeout` exists, so a stuck instance no longer hangs `health`, `tools` or `doctor` on
+  macOS. Name validation now uses POSIX character classes, so bash 3.2 applies the
+  documented case rules for environment variables, keymap profiles and menu entries.
+
 ## [2.0.14] - 2026-12-05
 
 ### Added
@@ -119,6 +190,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 from` when no branch was given. File, search and regex scopes still walk every
   branch.
 
+[2.0.15-rc1]: https://github.com/pnguyen215/shell/compare/v2.0.14...v2.0.15-rc1
 [2.0.14]: https://github.com/pnguyen215/shell/compare/v2.0.13...v2.0.14
 [2.0.13]: https://github.com/pnguyen215/shell/compare/v2.0.12...v2.0.13
 [2.0.12]: https://github.com/pnguyen215/shell/compare/v2.0.11...v2.0.12
