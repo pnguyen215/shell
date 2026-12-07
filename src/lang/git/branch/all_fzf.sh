@@ -127,9 +127,12 @@ shell::git::branch::all::fzf() {
 	local rc
 	# ctrl-y copies the branch name under the cursor (also on right-click).
 	local copy_cmd="cat"
-	if command -v pbcopy >/dev/null 2>&1; then copy_cmd="pbcopy"
-	elif command -v wl-copy >/dev/null 2>&1; then copy_cmd="wl-copy"
-	elif command -v xclip >/dev/null 2>&1; then copy_cmd="xclip -selection clipboard"
+	if command -v pbcopy >/dev/null 2>&1; then
+		copy_cmd="pbcopy"
+	elif command -v wl-copy >/dev/null 2>&1; then
+		copy_cmd="wl-copy"
+	elif command -v xclip >/dev/null 2>&1; then
+		copy_cmd="xclip -selection clipboard"
 	fi
 	local picked
 	picked=$(printf '%s\n' "${branch_lines[@]}" "$SHELL_FZF_BACK_LABEL" | shell::fzf::select --multi \
