@@ -30,7 +30,11 @@ opt.timeoutlen = 400
 
 opt.mouse = "a"
 opt.clipboard = "unnamedplus" -- needs a clipboard provider (see shell::nvim::env::check)
-opt.completeopt = { "menu", "menuone", "noselect" }
+opt.completeopt = {"menu", "menuone", "noselect"}
 opt.list = true
-opt.listchars = { tab = "» ", trail = "·", nbsp = "␣" }
+opt.listchars = {
+    tab = "» ",
+    trail = "·",
+    nbsp = "␣"
+}
 opt.confirm = true

@@ -3,65 +3,89 @@
 local M = {}
 
 function M.managed()
-  local ok, m = pcall(require, "shell_managed")
-  return ok and m or { on = function() return false end, features = {} }
+    local ok, m = pcall(require, "shell_managed")
+    return ok and m or {
+        on = function()
+            return false
+        end,
+        features = {}
+    }
 end
 
-function M.on(key) return M.managed().on(key) end
+function M.on(key)
+    return M.managed().on(key)
+end
 
 function M.settings()
-  local ok, s = pcall(require, "shell_managed.ide")
-  return ok and type(s) == "table" and s or {}
+    local ok, s = pcall(require, "shell_managed.ide")
+    return ok and type(s) == "table" and s or {}
 end
 
 -- A numeric setting: settings().<group>.<name>, else the default.
 function M.num(group, name, default)
-  local g = M.settings()[group]
-  local v = type(g) == "table" and tonumber(g[name]) or nil
-  return v or default
+    local g = M.settings()[group]
+    local v = type(g) == "table" and tonumber(g[name]) or nil
+    return v or default
 end
 
 function M.note(msg, level)
-  vim.notify("[shell] " .. msg, level or vim.log.levels.INFO)
+    vim.notify("[shell] " .. msg, level or vim.log.levels.INFO)
 end
 
 -- The folder of the current buffer (or the working directory for a buffer without a file).
 function M.buf_dir(buf)
-  local name = vim.api.nvim_buf_get_name(buf or 0)
-  if name ~= "" then return vim.fs.dirname(name) end
-  return vim.uv.cwd()
+    local name = vim.api.nvim_buf_get_name(buf or 0)
+    if name ~= "" then
+        return vim.fs.dirname(name)
+    end
+    return vim.uv.cwd()
 end
 
 -- Git top level of a folder; nil when it is not inside a repository (one short call, never blocks long).
 function M.git_root(dir)
-  local out = vim.fn.systemlist({ "git", "-C", dir or M.buf_dir(), "rev-parse", "--show-toplevel" })
-  if vim.v.shell_error ~= 0 or not out[1] or out[1] == "" then return nil end
-  return out[1]
+    local out = vim.fn.systemlist({"git", "-C", dir or M.buf_dir(), "rev-parse", "--show-toplevel"})
+    if vim.v.shell_error ~= 0 or not out[1] or out[1] == "" then
+        return nil
+    end
+    return out[1]
 end
 
 -- Run a shell command in a floating terminal; the window closes when the command ends successfully (unless opts.keep: the
 -- output stays, scrollable, until q).
 function M.float_term(cmd, opts)
-  opts = opts or {}
-  local width = math.floor(vim.o.columns * 0.9)
-  local height = math.floor((vim.o.lines - vim.o.cmdheight) * 0.85)
-  local buf = vim.api.nvim_create_buf(false, true)
-  local win = vim.api.nvim_open_win(buf, true, {
-    relative = "editor", style = "minimal", border = "rounded",
-    width = width, height = height,
-    row = math.floor((vim.o.lines - height) / 2) - 1, col = math.floor((vim.o.columns - width) / 2),
-    title = opts.title and (" " .. opts.title .. " ") or nil,
-  })
-  vim.fn.jobstart(cmd, {
-    term = true,
-    cwd = opts.cwd,
-    on_exit = function(_, code)
-      if code == 0 and not opts.keep and vim.api.nvim_win_is_valid(win) then vim.api.nvim_win_close(win, true) end
-    end,
-  })
-  vim.keymap.set("n", "q", function() if vim.api.nvim_win_is_valid(win) then vim.api.nvim_win_close(win, true) end end, { buffer = buf, desc = "Close" })
-  vim.cmd("startinsert")
-  return buf, win
+    opts = opts or {}
+    local width = math.floor(vim.o.columns * 0.9)
+    local height = math.floor((vim.o.lines - vim.o.cmdheight) * 0.85)
+    local buf = vim.api.nvim_create_buf(false, true)
+    local win = vim.api.nvim_open_win(buf, true, {
+        relative = "editor",
+        style = "minimal",
+        border = "rounded",
+        width = width,
+        height = height,
+        row = math.floor((vim.o.lines - height) / 2) - 1,
+        col = math.floor((vim.o.columns - width) / 2),
+        title = opts.title and (" " .. opts.title .. " ") or nil
+    })
+    vim.fn.jobstart(cmd, {
+        term = true,
+        cwd = opts.cwd,
+        on_exit = function(_, code)
+            if code == 0 and not opts.keep and vim.api.nvim_win_is_valid(win) then
+                vim.api.nvim_win_close(win, true)
+            end
+        end
+    })
+    vim.keymap.set("n", "q", function()
+        if vim.api.nvim_win_is_valid(win) then
+            vim.api.nvim_win_close(win, true)
+        end
+    end, {
+        buffer = buf,
+        desc = "Close"
+    })
+    vim.cmd("startinsert")
+    return buf, win
 end
 
 return M

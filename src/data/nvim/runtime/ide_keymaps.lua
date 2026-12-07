@@ -7,175 +7,323 @@ local M = {}
 local applied = {} -- { mode, lhs } of every key mapped by the profile in effect
 local current = nil
 
-local function nav() return require("shell_managed.ide_nav") end
-local function git() return require("shell_managed.ide_git") end
+local function nav()
+    return require("shell_managed.ide_nav")
+end
+local function git()
+    return require("shell_managed.ide_git")
+end
 
 local function try(mod, fn, ...)
-  local ok, m = pcall(require, mod)
-  if ok and type(m[fn]) == "function" then return m[fn](...) end
-  U.note("This action is not available: " .. fn .. " (run shell::nvim::feature::sync).", vim.log.levels.WARN)
+    local ok, m = pcall(require, mod)
+    if ok and type(m[fn]) == "function" then
+        return m[fn](...)
+    end
+    U.note("This action is not available: " .. fn .. " (run shell::nvim::feature::sync).", vim.log.levels.WARN)
 end
 
 local function cmd_or(c, fallback)
-  return function()
-    if vim.fn.exists(":" .. c:match("^%S+")) == 2 then vim.cmd(c) else fallback() end
-  end
+    return function()
+        if vim.fn.exists(":" .. c:match("^%S+")) == 2 then
+            vim.cmd(c)
+        else
+            fallback()
+        end
+    end
 end
 
 local function picker(name, fl_name, fallback)
-  return function()
-    local ok, tb = pcall(require, "telescope.builtin")
-    if ok and tb[name] then return tb[name]() end
-    local ok2, fl = pcall(require, "fzf-lua")
-    if ok2 and fl[fl_name or name] then return fl[fl_name or name]() end
-    fallback()
-  end
+    return function()
+        local ok, tb = pcall(require, "telescope.builtin")
+        if ok and tb[name] then
+            return tb[name]()
+        end
+        local ok2, fl = pcall(require, "fzf-lua")
+        if ok2 and fl[fl_name or name] then
+            return fl[fl_name or name]()
+        end
+        fallback()
+    end
 end
 
 local A = {}
-A.goto_definition = function() nav().definition() end
-A.type_definition = function() nav().type_definition() end
-A.implementation = function() nav().implementation() end
-A.find_references = function() nav().references() end
-A.signature_help = function() nav().signature_help() end
-A.rename = function() nav().rename() end
-A.code_action = function() nav().code_action() end
-A.hover = function() nav().hover() end
-A.incoming_calls = function() nav().incoming_calls() end
-A.outgoing_calls = function() nav().outgoing_calls() end
-A.references_list = function() nav().references() end
-A.format = function()
-  local ok, conform = pcall(require, "conform")
-  if ok then return conform.format({ async = true, lsp_format = "fallback" }) end
-  if nav().lsp_ok("textDocument/formatting") then vim.lsp.buf.format({ async = true }) end
+A.goto_definition = function()
+    nav().definition()
 end
-A.goto_file = picker("find_files", "files", function() vim.cmd("find ") end)
-A.goto_symbol = picker("lsp_document_symbols", "lsp_document_symbols", function() vim.lsp.buf.document_symbol() end)
-A.find_in_files = picker("live_grep", "live_grep", function() vim.api.nvim_feedkeys(":grep ", "n", false) end)
+A.type_definition = function()
+    nav().type_definition()
+end
+A.implementation = function()
+    nav().implementation()
+end
+A.find_references = function()
+    nav().references()
+end
+A.signature_help = function()
+    nav().signature_help()
+end
+A.rename = function()
+    nav().rename()
+end
+A.code_action = function()
+    nav().code_action()
+end
+A.hover = function()
+    nav().hover()
+end
+A.incoming_calls = function()
+    nav().incoming_calls()
+end
+A.outgoing_calls = function()
+    nav().outgoing_calls()
+end
+A.references_list = function()
+    nav().references()
+end
+A.format = function()
+    local ok, conform = pcall(require, "conform")
+    if ok then
+        return conform.format({
+            async = true,
+            lsp_format = "fallback"
+        })
+    end
+    if nav().lsp_ok("textDocument/formatting") then
+        vim.lsp.buf.format({
+            async = true
+        })
+    end
+end
+A.goto_file = picker("find_files", "files", function()
+    vim.cmd("find ")
+end)
+A.goto_symbol = picker("lsp_document_symbols", "lsp_document_symbols", function()
+    vim.lsp.buf.document_symbol()
+end)
+A.find_in_files = picker("live_grep", "live_grep", function()
+    vim.api.nvim_feedkeys(":grep ", "n", false)
+end)
 A.find_replace = function()
-  for _, c in ipairs({ "GrugFar", "Spectre" }) do
-    if vim.fn.exists(":" .. c) == 2 then return vim.cmd(c) end
-  end
-  vim.api.nvim_feedkeys(":%s///gc" .. vim.keycode("<Left><Left><Left><Left>"), "n", false)
+    for _, c in ipairs({"GrugFar", "Spectre"}) do
+        if vim.fn.exists(":" .. c) == 2 then
+            return vim.cmd(c)
+        end
+    end
+    vim.api.nvim_feedkeys(":%s///gc" .. vim.keycode("<Left><Left><Left><Left>"), "n", false)
 end
 A.comment_toggle = function()
-  local mode = vim.fn.mode()
-  vim.api.nvim_feedkeys(mode:match("^[vV\22]") and "gc" or "gcc", "m", false)
+    local mode = vim.fn.mode()
+    vim.api.nvim_feedkeys(mode:match("^[vV\22]") and "gc" or "gcc", "m", false)
 end
 A.move_line_up = function()
-  if vim.fn.mode():match("^[vV\22]") then vim.cmd("'<,'>move '<-2") vim.cmd("normal! gv=gv") else vim.cmd("move .-2") vim.cmd("normal! ==") end
+    if vim.fn.mode():match("^[vV\22]") then
+        vim.cmd("'<,'>move '<-2")
+        vim.cmd("normal! gv=gv")
+    else
+        vim.cmd("move .-2")
+        vim.cmd("normal! ==")
+    end
 end
 A.move_line_down = function()
-  if vim.fn.mode():match("^[vV\22]") then vim.cmd("'<,'>move '>+1") vim.cmd("normal! gv=gv") else vim.cmd("move .+1") vim.cmd("normal! ==") end
+    if vim.fn.mode():match("^[vV\22]") then
+        vim.cmd("'<,'>move '>+1")
+        vim.cmd("normal! gv=gv")
+    else
+        vim.cmd("move .+1")
+        vim.cmd("normal! ==")
+    end
 end
 A.duplicate_line = function()
-  if vim.fn.mode():match("^[vV\22]") then vim.cmd("'<,'>t'>") else vim.cmd("t.") end
+    if vim.fn.mode():match("^[vV\22]") then
+        vim.cmd("'<,'>t'>")
+    else
+        vim.cmd("t.")
+    end
 end
 -- Multi-cursor-like: select the word (or the selection) as the search pattern and change the first match with cgn; `.`
 -- then repeats the change on each next match.
 A.multicursor = function()
-  local mode = vim.fn.mode()
-  if mode:match("^[vV\22]") then
-    vim.cmd('normal! "zy')
-    vim.fn.setreg("/", "\\V" .. vim.fn.escape(vim.fn.getreg("z"), "\\/"))
-  else
-    vim.fn.setreg("/", "\\<" .. vim.fn.expand("<cword>") .. "\\>")
-  end
-  vim.o.hlsearch = true
-  vim.api.nvim_feedkeys(vim.keycode("<Esc>") .. "cgn", "n", false)
+    local mode = vim.fn.mode()
+    if mode:match("^[vV\22]") then
+        vim.cmd('normal! "zy')
+        vim.fn.setreg("/", "\\V" .. vim.fn.escape(vim.fn.getreg("z"), "\\/"))
+    else
+        vim.fn.setreg("/", "\\<" .. vim.fn.expand("<cword>") .. "\\>")
+    end
+    vim.o.hlsearch = true
+    vim.api.nvim_feedkeys(vim.keycode("<Esc>") .. "cgn", "n", false)
 end
-A.toggle_tree = cmd_or("NvimTreeToggle", function() vim.cmd("Lexplore") end)
-A.toggle_terminal = cmd_or("ToggleTerm", function() vim.cmd("botright 12split | terminal") end)
-for key, dir in pairs({ focus_left = "h", focus_down = "j", focus_up = "k", focus_right = "l" }) do
-  A[key] = function() vim.cmd("wincmd " .. dir) end
+A.toggle_tree = cmd_or("NvimTreeToggle", function()
+    vim.cmd("Lexplore")
+end)
+A.toggle_terminal = cmd_or("ToggleTerm", function()
+    vim.cmd("botright 12split | terminal")
+end)
+for key, dir in pairs({
+    focus_left = "h",
+    focus_down = "j",
+    focus_up = "k",
+    focus_right = "l"
+}) do
+    A[key] = function()
+        vim.cmd("wincmd " .. dir)
+    end
 end
-A.next_buffer = function() vim.cmd("bnext") end
-A.prev_buffer = function() vim.cmd("bprevious") end
-A.close_buffer = function() vim.cmd("bdelete") end
-A.recent_project = function() try("shell_managed.ide_git", "recent_project") end
-for _, name in ipairs({ "git_history_repo", "git_history_file", "git_history_lines", "git_blame_line", "git_blame_toggle", "git_blame_browse", "git_graph", "git_diff_head", "git_diff_rev", "git_commit_detail" }) do
-  A[name] = function(...) try("shell_managed.ide_git", (name:gsub("^git_", "")), ...) end
+A.next_buffer = function()
+    vim.cmd("bnext")
+end
+A.prev_buffer = function()
+    vim.cmd("bprevious")
+end
+A.close_buffer = function()
+    vim.cmd("bdelete")
+end
+A.recent_project = function()
+    try("shell_managed.ide_git", "recent_project")
+end
+for _, name in ipairs({"git_history_repo", "git_history_file", "git_history_lines", "git_blame_line",
+                       "git_blame_toggle", "git_blame_browse", "git_graph", "git_diff_head", "git_diff_rev",
+                       "git_commit_detail"}) do
+    A[name] = function(...)
+        try("shell_managed.ide_git", (name:gsub("^git_", "")), ...)
+    end
 end
 M.actions = A
 
 local function data()
-  local ok, d = pcall(require, "shell_managed.ide_keymaps_data")
-  return ok and d or { active = "default", profiles = {} }
+    local ok, d = pcall(require, "shell_managed.ide_keymaps_data")
+    return ok and d or {
+        active = "default",
+        profiles = {}
+    }
 end
 
 local function map(modes, lhs, row)
-  local fn = A[row.action]
-  if not fn then return end
-  local list = {}
-  for m in modes:gmatch(".") do list[#list + 1] = m end
-  for _, key in ipairs(lhs == "<C-/>" and { "<C-/>", "<C-_>" } or { lhs }) do
-    vim.keymap.set(list, key, fn, { desc = row.desc, silent = true })
-    for _, m in ipairs(list) do applied[#applied + 1] = { m, key } end
-  end
+    local fn = A[row.action]
+    if not fn then
+        return
+    end
+    local list = {}
+    for m in modes:gmatch(".") do
+        list[#list + 1] = m
+    end
+    for _, key in ipairs(lhs == "<C-/>" and {"<C-/>", "<C-_>"} or {lhs}) do
+        vim.keymap.set(list, key, fn, {
+            desc = row.desc,
+            silent = true
+        })
+        for _, m in ipairs(list) do
+            applied[#applied + 1] = {m, key}
+        end
+    end
 end
 
 -- Remove every key the profile in effect mapped.
 function M.clear()
-  for _, k in ipairs(applied) do pcall(vim.keymap.del, k[1], k[2]) end
-  applied = {}
-  current = nil
+    for _, k in ipairs(applied) do
+        pcall(vim.keymap.del, k[1], k[2])
+    end
+    applied = {}
+    current = nil
 end
 
 -- Map a profile: the old one is cleared first, so no stale key survives a switch.
 function M.use(name)
-  local profiles = data().profiles
-  if not profiles[name] then
-    return U.note("Unknown keymap profile '" .. tostring(name) .. "'. Available: " .. table.concat(vim.tbl_keys(profiles), ", "), vim.log.levels.WARN)
-  end
-  M.clear()
-  for _, row in ipairs(profiles[name]) do
-    if row.requires == "-" or U.on(row.requires) then
-      if row.lhs ~= "-" then map(row.modes, row.lhs, row) end
-      if row.alt ~= "-" and row.alt:sub(1, 1) ~= "=" then map(row.modes, row.alt, row) end
+    local profiles = data().profiles
+    if not profiles[name] then
+        return U.note("Unknown keymap profile '" .. tostring(name) .. "'. Available: " ..
+                          table.concat(vim.tbl_keys(profiles), ", "), vim.log.levels.WARN)
     end
-  end
-  current = name
+    M.clear()
+    for _, row in ipairs(profiles[name]) do
+        if row.requires == "-" or U.on(row.requires) then
+            if row.lhs ~= "-" then
+                map(row.modes, row.lhs, row)
+            end
+            if row.alt ~= "-" and row.alt:sub(1, 1) ~= "=" then
+                map(row.modes, row.alt, row)
+            end
+        end
+    end
+    current = name
 end
 
-function M.current() return current end
+function M.current()
+    return current
+end
 
 -- Called by each navigation / keymap feature: maps the profile in effect once.
 function M.setup()
-  if current then return end
-  M.use(data().active)
-  M.commands()
+    if current then
+        return
+    end
+    M.use(data().active)
+    M.commands()
 end
 
 local commands_done = false
 function M.commands()
-  if commands_done then return end
-  commands_done = true
-  vim.api.nvim_create_user_command("ShellKeymap", function(o)
-    if o.args == "" then return U.note("Keymap profile in effect: " .. tostring(current)) end
-    M.use(o.args)
-    U.note("Keymap profile: " .. o.args .. " (switch it for good with shell::nvim::ide::keymap use " .. o.args .. ")")
-  end, { nargs = "?", complete = function() return vim.tbl_keys(data().profiles) end, desc = "Switch the keymap profile now" })
-  vim.api.nvim_create_user_command("ShellKeys", function() M.cheat() end, { desc = "Cheat sheet of the keymap profile in effect" })
+    if commands_done then
+        return
+    end
+    commands_done = true
+    vim.api.nvim_create_user_command("ShellKeymap", function(o)
+        if o.args == "" then
+            return U.note("Keymap profile in effect: " .. tostring(current))
+        end
+        M.use(o.args)
+        U.note("Keymap profile: " .. o.args .. " (switch it for good with shell::nvim::ide::keymap use " .. o.args ..
+                   ")")
+    end, {
+        nargs = "?",
+        complete = function()
+            return vim.tbl_keys(data().profiles)
+        end,
+        desc = "Switch the keymap profile now"
+    })
+    vim.api.nvim_create_user_command("ShellKeys", function()
+        M.cheat()
+    end, {
+        desc = "Cheat sheet of the keymap profile in effect"
+    })
 end
 
 -- The cheat sheet of the profile in effect in a scratch window.
 function M.cheat()
-  local name = current or data().active
-  local rows = data().profiles[name] or {}
-  local lines = { "Keymap profile: " .. name, "(key = the IDE key; fallback = works in every terminal; = marks a key that exists anyway; limit: shift ctrl alt cmd tab = terminals may not deliver the key)", "" }
-  lines[#lines + 1] = string.format("%-5s %-14s %-14s %-6s %s", "MODE", "KEY", "FALLBACK", "LIMIT", "WHAT IT DOES")
-  for _, r in ipairs(rows) do
-    local off = r.requires ~= "-" and not U.on(r.requires)
-    lines[#lines + 1] = string.format("%-5s %-14s %-14s %-6s %s%s", r.modes, r.lhs, r.alt, r.limit, r.desc, off and ("  [needs " .. r.requires .. "]") or "")
-  end
-  local buf = vim.api.nvim_create_buf(false, true)
-  vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-  vim.bo[buf].modifiable = false
-  vim.bo[buf].bufhidden = "wipe"
-  local w = math.min(vim.o.columns - 4, 130)
-  local h = math.min(#lines + 1, vim.o.lines - 6)
-  local win = vim.api.nvim_open_win(buf, true, { relative = "editor", style = "minimal", border = "rounded", width = w, height = h, row = 2, col = math.floor((vim.o.columns - w) / 2), title = " Keymap cheat sheet " })
-  for _, k in ipairs({ "q", "<Esc>" }) do vim.keymap.set("n", k, function() pcall(vim.api.nvim_win_close, win, true) end, { buffer = buf }) end
+    local name = current or data().active
+    local rows = data().profiles[name] or {}
+    local lines = {"Keymap profile: " .. name,
+                   "(key = the IDE key; fallback = works in every terminal; = marks a key that exists anyway; limit: shift ctrl alt cmd tab = terminals may not deliver the key)",
+                   ""}
+    lines[#lines + 1] = string.format("%-5s %-14s %-14s %-6s %s", "MODE", "KEY", "FALLBACK", "LIMIT", "WHAT IT DOES")
+    for _, r in ipairs(rows) do
+        local off = r.requires ~= "-" and not U.on(r.requires)
+        lines[#lines + 1] = string.format("%-5s %-14s %-14s %-6s %s%s", r.modes, r.lhs, r.alt, r.limit, r.desc,
+            off and ("  [needs " .. r.requires .. "]") or "")
+    end
+    local buf = vim.api.nvim_create_buf(false, true)
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+    vim.bo[buf].modifiable = false
+    vim.bo[buf].bufhidden = "wipe"
+    local w = math.min(vim.o.columns - 4, 130)
+    local h = math.min(#lines + 1, vim.o.lines - 6)
+    local win = vim.api.nvim_open_win(buf, true, {
+        relative = "editor",
+        style = "minimal",
+        border = "rounded",
+        width = w,
+        height = h,
+        row = 2,
+        col = math.floor((vim.o.columns - w) / 2),
+        title = " Keymap cheat sheet "
+    })
+    for _, k in ipairs({"q", "<Esc>"}) do
+        vim.keymap.set("n", k, function()
+            pcall(vim.api.nvim_win_close, win, true)
+        end, {
+            buffer = buf
+        })
+    end
 end
 
 return M
