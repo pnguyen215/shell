@@ -9,7 +9,7 @@ nl='
 
 catalog="$(_shell::git::commit::message::catalog)"
 
-# --- the built-in templates (src/data/git-commit-messages.txt) -----------------------------------------
+# --- the built-in templates (src/data/git/git-commit-messages.txt) -----------------------------------------
 # The rules live in ONE place, shell::git::commit::message::validate; this is the guard that
 # every template you add keeps to them. A header over 72 characters is a warning, not a failure.
 out="$(shell::git::commit::message::validate 2>&1)"
@@ -262,7 +262,7 @@ t_eq "missing data file: catalog fails (exit 1)" "1" "$?"
 
 # the library does not load the data file as code
 t_eq "the data file is never sourced (no load errors)" "0" "$SHELL_LOAD_ERRORS"
-t_eq "SHELL_GIT_COMMIT_MESSAGES_SOURCE is the file shipped in src/data" "$SHELL_TEST_ROOT/src/data/git-commit-messages.txt" "$SHELL_GIT_COMMIT_MESSAGES_SOURCE"
+t_eq "SHELL_GIT_COMMIT_MESSAGES_SOURCE is the file shipped in src/data/git" "$SHELL_TEST_ROOT/src/data/git/git-commit-messages.txt" "$SHELL_GIT_COMMIT_MESSAGES_SOURCE"
 t_eq "SHELL_GIT_COMMIT_MESSAGES_INSTALLED is ~/.shell-config/git/git-commit-messages.txt" "$SHELL_CONFIG_DIR/git/git-commit-messages.txt" "$SHELL_GIT_COMMIT_MESSAGES_INSTALLED"
 t_eq "SHELL_GIT_COMMIT_MESSAGES_FILE defaults to the installed copy" "$SHELL_GIT_COMMIT_MESSAGES_INSTALLED" "$SHELL_GIT_COMMIT_MESSAGES_FILE"
 t_eq "SHELL_GIT_COMMIT_MESSAGES_USER_FILE is next to it" "$SHELL_CONFIG_DIR/git/git-commit-messages.user.txt" "$SHELL_GIT_COMMIT_MESSAGES_USER_FILE"

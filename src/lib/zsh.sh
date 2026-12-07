@@ -109,7 +109,7 @@ _shell::zsh::install::resolve() {
 }
 
 # @internal
-# @description Run the hook awk program (src/data/zsh-hook.awk) on stdin.
+# @description Run the hook awk program (src/data/zsh/hook.awk) on stdin.
 #   `dir` prints the directory of the first hook; `rewrite <dir>` prints the file
 #   with exactly one marked hook for <dir>. Bytes are handled as bytes (LC_ALL=C).
 # @arg $1 string Mode: dir | rewrite.
@@ -123,13 +123,15 @@ _shell::zsh::install::resolve() {
 #   printf '%s' "$content" | _shell::zsh::install::awk dir
 #
 _shell::zsh::install::awk() {
-	if [ ! -f "$SHELL_ZSH_HOOK_AWK" ]; then
-		shell::logger::error "Missing $SHELL_ZSH_HOOK_AWK"
+	local hook_awk
+	hook_awk="$(_shell::data::resolve "$SHELL_ZSH_HOOK_AWK")"
+	if [ ! -f "$hook_awk" ]; then
+		shell::logger::error "Missing $hook_awk"
 		return "$RETURN_NOT_FOUND"
 	fi
 	LC_ALL=C awk -v mode="$1" -v dir="${2-}" -v home="$HOME" \
 		-v begin="$SHELL_ZSH_HOOK_BEGIN" -v end="$SHELL_ZSH_HOOK_END" \
-		-f "$SHELL_ZSH_HOOK_AWK" || {
+		-f "$hook_awk" || {
 		[ "$1" = "rewrite" ] && return "$RETURN_NOT_SUPPORTED"
 		return "$RETURN_FAILURE"
 	}

@@ -4,7 +4,7 @@
 
 # @description Copies the commit message templates from the repository to the config directory.
 #   `install.sh` and `upgrade.sh` already do this. Run it yourself after editing
-#   `src/data/git-commit-messages.txt` in a clone, or after a `git pull`, to see
+#   `src/data/git/git-commit-messages.txt` in a clone, or after a `git pull`, to see
 #   the change in shell::git::commit::message::base without reinstalling.
 #
 #   The repository is the source of truth, so the installed file is replaced
@@ -49,7 +49,8 @@ shell::git::commit::message::sync() {
 		esac
 	done
 
-	local src="$SHELL_GIT_COMMIT_MESSAGES_SOURCE" dest="$SHELL_GIT_COMMIT_MESSAGES_FILE" tmp
+	local src dest="$SHELL_GIT_COMMIT_MESSAGES_FILE" tmp
+	src="$(_shell::data::resolve "$SHELL_GIT_COMMIT_MESSAGES_SOURCE")"
 	if [ ! -r "$src" ]; then
 		shell::logger::error "Template file not found: ${src}"
 		return "$RETURN_FAILURE"

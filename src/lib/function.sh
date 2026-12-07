@@ -3,13 +3,13 @@
 # @brief Discovery of the library's own functions: catalog, list, details and an interactive explorer.
 # @description
 #   One mechanism, three faces. Everything the user can ask about the `shell::` functions goes through
-#   `_shell::function::catalog`, which scans the source tree once (data/function-catalog.awk) and
+#   `_shell::function::catalog`, which scans the source tree once (data/function/catalog.awk) and
 #   returns one record per function:
 #
 #       name  visibility  category  loaded  file  first-line  def-line  summary      (tab separated)
 #
 #   * shell::function::list     reads the catalog, filters it, prints it as text (works without a terminal);
-#   * shell::function::info     renders one function's shdoc block (data/function-doc.awk);
+#   * shell::function::info     renders one function's shdoc block (data/function/doc.awk);
 #   * shell::function::explore  is the fzf front end over the same records, with a fallback to `list`.
 #
 #   There is no function list to maintain and no metadata format of its own: a function is "in the
@@ -60,11 +60,12 @@ _shell::function::is_loaded() {
 #   _shell::function::catalog | cut -f1,8
 #
 _shell::function::catalog() {
-	local loaded tab
+	local loaded tab catalog_awk
 	tab="$(printf '\t')"
 	loaded="$(_shell::function::loaded)"
+	catalog_awk="$(_shell::data::resolve "$SHELL_FUNCTION_CATALOG_AWK")"
 	find "$SHELL_SRC_DIR" -name '*.sh' 2>/dev/null | LC_ALL=C sort |
-		SHELL_FN_LOADED="$loaded" awk -v root="$SHELL_DIR" -f "$SHELL_FUNCTION_CATALOG_AWK" |
+		SHELL_FN_LOADED="$loaded" awk -v root="$SHELL_DIR" -f "$catalog_awk" |
 		LC_ALL=C sort -t "$tab" -k1,1
 }
 
@@ -328,7 +329,7 @@ EOF
 		return "$RETURN_SUCCESS"
 	fi
 	printf '%s\n' "$block" | awk -v name="$fn" -v vis="$vis" -v category="$cat" -v loaded="$loaded" \
-		-v file="$file" -v line="$line" -v color="$color" -f "$SHELL_FUNCTION_DOC_AWK"
+		-v file="$file" -v line="$line" -v color="$color" -f "$(_shell::data::resolve "$SHELL_FUNCTION_DOC_AWK")"
 }
 
 # @internal
@@ -476,6 +477,9 @@ _shell::function::explore_loop() {
 	total="$(wc -l <"${work}/catalog.tsv" | tr -d ' ')"
 	step="namespaces"
 	if [ -n "$category" ] || [ -n "$query" ]; then step="functions"; fi
+	# The preview runs outside the library, so hand it paths that exist (a shell opened before an upgrade may hold old ones).
+	SHELL_FUNCTION_DOC_AWK="$(_shell::data::resolve "$SHELL_FUNCTION_DOC_AWK")"
+	SHELL_FUNCTION_PREVIEW_SH="$(_shell::data::resolve "$SHELL_FUNCTION_PREVIEW_SH")"
 	export SHELL_FUNCTION_PREVIEW_TSV="${work}/catalog.tsv" SHELL_FUNCTION_DOC_AWK SHELL_FUNCTION_PREVIEW_SH
 
 	while true; do

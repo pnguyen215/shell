@@ -1,7 +1,7 @@
 # Read by shell::zsh::install (src/lib/zsh.sh); never sourced.
 #
-#   awk -v mode=dir     -v home=<$HOME>                         -f zsh-hook.awk < rc   print the directory of the first hook
-#   awk -v mode=rewrite -v begin=<B> -v end=<E> -v dir=<D> ...  -f zsh-hook.awk < rc   print rc with ONE marked hook for <D>
+#   awk -v mode=dir     -v home=<$HOME>                         -f zsh/hook.awk < rc   print the directory of the first hook
+#   awk -v mode=rewrite -v begin=<B> -v end=<E> -v dir=<D> ...  -f zsh/hook.awk < rc   print rc with ONE marked hook for <D>
 #
 # A "hook" is the marked block (begin ... end) or a legacy unmarked `source .../src/shell.sh` line
 # (the same lines uninstall.sh removes). Rewrite keeps every other line exactly as it is:

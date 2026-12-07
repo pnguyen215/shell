@@ -49,18 +49,40 @@ alias      aliases onto documented functions
 `shell::help` (and `shell::function::{list,info,explore}`, in `src/lib/function.sh`) answer "what functions exist and how do I use them". One mechanism feeds all of them: the shdoc block that `make lint` already requires above every function. Nothing is registered by hand.
 
 ```
-src/**/*.sh --> data/function-catalog.awk --> _shell::function::catalog --> _shell::function::select
+src/**/*.sh --> data/function/catalog.awk --> _shell::function::catalog --> _shell::function::select
                   (+ names loaded in the shell)    (8-field records)              |
                                                        list (text) | info (one page) | explore (fzf) -> shell::help, sfn
-                                                                      info + preview: data/function-doc.awk, data/function-preview.sh
+                                                                      info + preview: data/function/doc.awk, data/function/preview.sh
 ```
 
-- **Discovery and metadata** live in one place, `data/function-catalog.awk`; the rule it applies (a column-0 `shell::`/`_shell::` definition, documented by the `#` block directly above) is the one the lint checks enforce.
+- **Discovery and metadata** live in one place, `data/function/catalog.awk`; the rule it applies (a column-0 `shell::`/`_shell::` definition, documented by the `#` block directly above) is the one the lint checks enforce.
 - **Public vs internal** is the `_shell::` prefix; **loaded** is what the current shell reports (`declare -F` in bash, `typeset +f` in zsh, asked in `_shell::function::loaded` only).
 - `list`, `info` and `explore` are interfaces over the same `_shell::function::catalog` / `_shell::function::select`; do not add a second function list.
 - To add a function to the system, write it with its shdoc block; to extend what is known about functions, extend the catalog record. Details: [function-discovery.md](../features/function-discovery.md).
 
-`src/data/` holds files that are read, not sourced (commit message templates, the function-discovery awk programs and preview script); the loader never sources it.
+`src/data/` holds files that are read, not sourced, grouped by domain: `git/` (commit message templates), `function/` (the function-discovery awk programs and preview script) and `zsh/` (awk programs for the zsh pickers and hook), plus `nvim/`; the loader never sources it.
+
+
+### Layout change and upgrade notes
+
+`src/data` moved from a flat layout (1) to files grouped by domain (2; `SHELL_DATA_LAYOUT`, also recorded in `src/data/.layout`). `src/data/nvim` did not move.
+
+| Old path (layout 1) | New path (layout 2) |
+|---|---|
+| `src/data/function-catalog.awk` | `src/data/function/catalog.awk` |
+| `src/data/function-doc.awk` | `src/data/function/doc.awk` |
+| `src/data/function-preview.sh` | `src/data/function/preview.sh` |
+| `src/data/git-commit-messages.txt` | `src/data/git/git-commit-messages.txt` |
+| `src/data/zsh-history.awk` | `src/data/zsh/history.awk` |
+| `src/data/zsh-hook.awk` | `src/data/zsh/hook.awk` |
+| `src/data/zsh-process.awk` | `src/data/zsh/process.awk` |
+| `src/data/zsh-ssh-block.awk` | `src/data/zsh/ssh-block.awk` |
+
+- **Existing installs need no manual step.** `install.sh` / `upgrade.sh` already stage the new tree and swap it in whole (the previous one stays as `~/shell.bak`), so the old files are replaced, not orphaned, and nothing under `src/data` is user-editable. Running the upgrade twice is a no-op. `~/.shell-config` is not touched, except that the commit message templates are copied there as before (a changed copy is kept as `git-commit-messages.txt.bak`).
+- **Rollback / downgrade:** `shell::upgrade <tag>` (or `~/shell.bak`) restores the old layout whole. `install.sh` looks for the template at both locations, so a downgrade still installs it.
+- **Shells opened before the upgrade** still hold the old `SHELL_*_AWK` paths. `_shell::data::resolve` (`src/core/data.sh`) maps them to the new location and logs one debug line per session; open a new shell to refresh them. The constants keep their names.
+- **No shims.** No documented path or raw URL pointed into `src/data` (only `install.sh`, `upgrade.sh` and `uninstall.sh` are linked by raw URL), and an `.awk` file cannot forward to another. The resolver's fallback is the compatibility layer; it can be removed once layout 1 is no longer supported (planned: 2.1.0).
+- **Manual check** after upgrading: `shell::version`, then `ls ~/shell/src/data/{function,git,zsh}`.
 
 ## Where data lives
 

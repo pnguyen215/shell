@@ -5,6 +5,23 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- `src/data` is grouped by domain: `function/`, `git/` and `zsh/` (`src/data/nvim` is unchanged).
+  The `SHELL_*_AWK`, `SHELL_FUNCTION_*` and `SHELL_GIT_COMMIT_MESSAGES_*` variables keep their names;
+  only their values changed. `install.sh` / `upgrade.sh` replace the tree whole, so existing installs
+  need no step. See "Layout change and upgrade notes" in `docs/development/architecture.md` for the
+  old-to-new table.
+
+### Added
+
+- `_shell::data::resolve` (`src/core/data.sh`) and `SHELL_DATA_LAYOUT`: a data file is looked up at
+  the new path first and at the old one as a fallback, so a shell opened before the upgrade keeps working.
+- `test/test_data.sh` and `test/test_data_upgrade.sh` (real `install.sh` / `upgrade.sh` runs across
+  fresh install, upgrade, repeat, skipped versions and downgrade).
+
 ## [2.0.15-rc1] - 2026-12-07
 
 ### Added
