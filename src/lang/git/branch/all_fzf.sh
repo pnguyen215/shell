@@ -148,7 +148,7 @@ shell::git::branch::all::fzf() {
 	local -a selected_branches
 	while IFS= read -r bname; do
 		[ -n "$bname" ] && selected_branches+=("$bname")
-	done < <(printf '%s' "$selected_output" | grep -oE ': [^ ]+' | sed 's/: //')
+	done < <(printf '%s' "$selected_output" | grep -oE '\] : [^ ]+' | sed 's/^\] : //')
 
 	if [ "${#selected_branches[@]}" -eq 0 ]; then
 		shell::logger::warn "Could not parse branch names from selection — aborting"

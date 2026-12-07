@@ -70,17 +70,33 @@ shell::git::branch::remove() {
 			continue
 		fi
 
-		# Local delete: hard stop on failure — if the local branch is gone
-		# already (or another local error), there is nothing safe to continue with.
-		shell::logger::assert "$cmd_delete_local" \
-			"Branch '${branch}' deleted locally" "Local branch delete aborted" || return $?
+		local local_exists="false"
+		local remote_exists="false"
+		git rev-parse --verify --quiet "refs/heads/${branch}" >/dev/null 2>&1 && local_exists="true"
+		git ls-remote --exit-code --heads origin "${branch}" >/dev/null 2>&1 && remote_exists="true"
 
-		# Remote delete: log the error but continue so remaining branches in the
-		# list are still processed (common case: branch never pushed to origin).
-		if ! shell::logger::assert "$cmd_delete_remote" \
-			"Branch '${branch}' deleted on origin" \
-			"Remote delete failed for '${branch}' — branch may not exist on origin; continuing"; then
-			remote_failed="true"
+		if [ "$local_exists" = "false" ] && [ "$remote_exists" = "false" ]; then
+			shell::logger::warn "Branch '${branch}' does not exist locally or on origin — skipping"
+			continue
+		fi
+
+		# Local delete: skip when the branch is already gone and keep going.
+		if [ "$local_exists" = "true" ]; then
+			shell::logger::assert "$cmd_delete_local" \
+				"Branch '${branch}' deleted locally" "Local branch delete failed for '${branch}' — continuing" || true
+		else
+			shell::logger::warn "Local branch '${branch}' not found — skipping local delete"
+		fi
+
+		# Remote delete: skip when absent; log failures but continue.
+		if [ "$remote_exists" = "true" ]; then
+			if ! shell::logger::assert "$cmd_delete_remote" \
+				"Branch '${branch}' deleted on origin" \
+				"Remote delete failed for '${branch}' — continuing"; then
+				remote_failed="true"
+			fi
+		else
+			shell::logger::warn "Branch '${branch}' not found on origin — skipping remote delete"
 		fi
 	done
 
